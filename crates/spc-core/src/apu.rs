@@ -46,7 +46,12 @@ pub struct Apu {
     pub cpu: Cpu,
     pub dsp: Dsp,
     timers: [Timer; 3],
-    timer_pending: u32,
+    /// Cycles not yet applied to the timers. Negative while an instruction runs
+    /// after a register access already advanced them to the cycle of that access.
+    timer_pending: i32,
+    /// Opcode being executed and number of data accesses it has made so far,
+    /// to place each timer register access on its own bus cycle.
+    bus: Option<(u8, u8)>,
     control: u8,
     dsp_addr: u8,
     test: u8,
@@ -67,6 +72,8 @@ pub struct Apu {
     pub dsp_cheats: Vec<(u8, u8)>,
     /// When set, every RAM address the CPU reads or writes is marked.
     pub touched: Option<Box<[bool]>>,
+    #[cfg(test)]
+    bus_log: Vec<char>,
 }
 
 impl Apu {
@@ -77,6 +84,7 @@ impl Apu {
             dsp: Dsp::new(),
             timers: [Timer::default(); 3],
             timer_pending: 0,
+            bus: None,
             control: 0,
             dsp_addr: 0,
             test: 0x0A,
@@ -92,6 +100,8 @@ impl Apu {
             break_hit: false,
             dsp_cheats: Vec::new(),
             touched: None,
+            #[cfg(test)]
+            bus_log: Vec::new(),
         }
     }
 
@@ -114,8 +124,13 @@ impl Apu {
         self.dsp_addr = regs[2];
         self.port_in.copy_from_slice(&regs[4..8]);
         self.port_out = [0; 4];
+        // A snapshot does not record the phase of the timer dividers. The first
+        // tick comes one cycle after loading, as in blargg's snes_spc (libgme),
+        // so that timing races in the music drivers resolve the same way.
         for i in 0..3 {
-            self.timers[i] = Timer { enabled: self.control & (1 << i) != 0, target: regs[0xA + i], stage: 0, counter: regs[0xD + i] & 0x0F, acc: 0 };
+            let prescaler = if i == 2 { 16 } else { 128 };
+            let (enabled, target, counter) = (self.control & (1 << i) != 0, regs[0xA + i], regs[0xD + i] & 0x0F);
+            self.timers[i] = Timer { enabled, target, stage: 0, counter, acc: prescaler - 1 };
         }
         self.timer_pending = 0;
         self.ipl_enabled = self.control & 0x80 != 0;
@@ -165,6 +180,11 @@ impl Apu {
 
     #[inline]
     pub fn read(&mut self, addr: u16) -> u8 {
+        self.count_access();
+        #[cfg(test)]
+        if self.bus.is_some() {
+            self.bus_log.push('R');
+        }
         if let Some(t) = self.touched.as_mut() {
             t[addr as usize] = true;
         }
@@ -200,7 +220,7 @@ impl Apu {
             }
             0x8 | 0x9 => self.ram[addr as usize],
             0xD..=0xF => {
-                self.flush_timers();
+                self.sync_timers();
                 let t = &mut self.timers[(addr - 0xFD) as usize];
                 let v = t.counter;
                 t.counter = 0;
@@ -212,6 +232,11 @@ impl Apu {
 
     #[inline]
     pub fn write(&mut self, addr: u16, value: u8) {
+        self.count_access();
+        #[cfg(test)]
+        if self.bus.is_some() {
+            self.bus_log.push('W');
+        }
         if let Some(t) = self.touched.as_mut() {
             t[addr as usize] = true;
         }
@@ -223,7 +248,7 @@ impl Apu {
 
     fn write_reg(&mut self, addr: u16, v: u8) {
         if matches!(addr & 0x0F, 0x1 | 0xA..=0xF) {
-            self.flush_timers();
+            self.sync_timers();
         }
         match addr & 0x0F {
             0x0 => self.test = v,
@@ -275,14 +300,37 @@ impl Apu {
     /// accumulated and applied in one go on access.
     #[inline]
     fn tick_timers(&mut self, cycles: u32) {
-        self.timer_pending += cycles;
+        self.timer_pending += cycles as i32;
+    }
+
+    #[inline]
+    fn count_access(&mut self) {
+        if let Some((_, n)) = self.bus.as_mut() {
+            *n = n.wrapping_add(1);
+        }
+    }
+
+    /// Bring the timers up to the bus cycle of the register access in progress.
+    /// Outside an instruction (debuggers, loading) that is simply the present.
+    fn sync_timers(&mut self) {
+        if let Some((op, n)) = self.bus {
+            // `n` already counts this access.
+            let ahead = access_cycle(op, n.wrapping_sub(1)) as i32;
+            self.timer_pending += ahead;
+            self.flush_timers();
+            self.timer_pending = -ahead;
+        } else {
+            self.flush_timers();
+        }
     }
 
     fn flush_timers(&mut self) {
         let cycles = std::mem::take(&mut self.timer_pending);
-        if cycles == 0 {
+        if cycles <= 0 {
+            self.timer_pending = cycles;
             return;
         }
+        let cycles = cycles as u32;
         for (i, t) in self.timers.iter_mut().enumerate() {
             let prescaler = if i == 2 { 16 } else { 128 };
             t.acc += cycles;
@@ -390,7 +438,9 @@ impl Apu {
     }
     #[inline]
     fn fetch(&mut self) -> u8 {
+        let bus = self.bus.take();
         let v = self.read(self.cpu.pc);
+        self.bus = bus;
         self.cpu.pc = self.cpu.pc.wrapping_add(1);
         v
     }
@@ -586,7 +636,9 @@ impl Apu {
             return 2;
         }
         let op = self.fetch();
+        self.bus = Some((op, 0));
         let c = self.exec(op);
+        self.bus = None;
         self.cycles += c as u64;
         self.tick_timers(c);
         c
@@ -830,10 +882,13 @@ impl Apu {
                 5
             }
             0x1A | 0x3A => {
+                // Bus order of the chip: low byte read and written, then the high byte.
                 let d = self.fetch();
-                let w = self.read16_dp(d);
-                let r = if op == 0x1A { w.wrapping_sub(1) } else { w.wrapping_add(1) };
-                self.write_dp(d, r as u8);
+                let lo = self.read_dp(d) as u16;
+                let lo = if op == 0x1A { lo.wrapping_sub(1) } else { lo + 1 };
+                self.write_dp(d, lo as u8);
+                let hi = self.read_dp(d.wrapping_add(1)) as u16;
+                let r = (hi << 8).wrapping_add(lo & 0xFF00).wrapping_add(lo & 0xFF);
                 self.write_dp(d.wrapping_add(1), (r >> 8) as u8);
                 self.set_nz16(r);
                 6
@@ -1276,9 +1331,129 @@ impl Default for Apu {
     }
 }
 
+/// Data accesses (reads and writes after the opcode and operand bytes) whose bus
+/// cycle comes before the end of the instruction, as cycles before that end.
+/// The end is the cycle count of `opcode_cycles` (conditional branches taken).
+/// Any other access happens on the last cycle. Values from blargg's snes_spc,
+/// whose timing was checked against hardware.
+const fn access_offsets(op: u8) -> &'static [u8] {
+    match op {
+        // OR/AND/EOR/CMP/ADC/SBC dp,dp: source, destination, result.
+        0x09 | 0x29 | 0x49 | 0x69 | 0x89 | 0xA9 => &[3, 1, 0],
+        // ... (X),(Y)
+        0x19 | 0x39 | 0x59 | 0x79 | 0x99 | 0xB9 => &[2, 1, 0],
+        // ... dp,#imm; read-modify-write of INC/DEC/shifts and SET1/CLR1.
+        0x18 | 0x38 | 0x58 | 0x78 | 0x98 | 0xB8 => &[1, 0],
+        0x8B | 0xAB | 0x9B | 0xBB | 0x8C | 0xAC => &[1, 0],
+        0x0B | 0x1B | 0x2B | 0x3B | 0x4B | 0x5B | 0x6B | 0x7B | 0x0C | 0x2C | 0x4C | 0x6C => &[1, 0],
+        op if op & 0x0F == 0x02 => &[1, 0],
+        0xBF => &[1],         // MOV A,(X)+
+        0xFA => &[2, 0],      // MOV dp,dp
+        0xBA | 0x7A | 0x9A => &[2, 0], // MOVW/ADDW/SUBW YA,dp
+        0xDA => &[2, 1, 0],   // MOVW dp,YA: dummy read of the low byte, then both writes
+        0x5A => &[1, 0],      // CMPW YA,dp
+        0x1A | 0x3A => &[3, 2, 1, 0],  // DECW/INCW dp
+        op if op & 0x0F == 0x03 => &[4], // BBS/BBC dp.bit
+        0x2E | 0xDE => &[4],  // CBNE
+        0x6E => &[4, 3],      // DBNZ dp
+        0x0E | 0x4E | 0xCA => &[2, 0], // TSET1, TCLR1, MOV1 mem.bit,C
+        0x0A | 0x2A | 0x8A => &[1],    // OR1/EOR1 C,mem.bit
+        0xEA => &[1, 0],      // NOT1 mem.bit
+        _ => &[],
+    }
+}
+
+/// Cycle, from the start of the instruction, of its data access number `n`.
+fn access_cycle(op: u8, n: u8) -> u32 {
+    let end = opcode_cycles(op) as u32;
+    end - access_offsets(op).get(n as usize).copied().unwrap_or(0) as u32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The offsets table assumes this order of data reads and writes.
+    #[test]
+    fn timed_accesses_follow_the_bus_order() {
+        let expected: &[(&[u8], &str)] = &[
+            (&[0x09, 0x29, 0x49, 0x89, 0xA9, 0x19, 0x39, 0x59, 0x99, 0xB9], "RRW"),
+            (&[0x69, 0x79, 0xBA, 0x7A, 0x9A, 0x5A], "RR"),
+            (&[0x18, 0x38, 0x58, 0x98, 0xB8, 0x8B, 0xAB, 0x9B, 0xBB, 0x8C, 0xAC, 0xFA], "RW"),
+            (&[0x0B, 0x1B, 0x2B, 0x3B, 0x4B, 0x5B, 0x6B, 0x7B, 0x0C, 0x2C, 0x4C, 0x6C], "RW"),
+            (&[0x02, 0x12, 0x22, 0x32, 0x42, 0x52, 0x62, 0x72, 0x82, 0x92, 0xA2, 0xB2, 0xC2, 0xD2, 0xE2, 0xF2], "RW"),
+            (&[0x0E, 0x4E, 0xCA, 0xEA, 0x6E], "RW"),
+            (&[0x78, 0xBF, 0x2E, 0xDE, 0x0A, 0x2A, 0x8A], "R"),
+            (&[0x03, 0x13, 0x23, 0x33, 0x43, 0x53, 0x63, 0x73, 0x83, 0x93, 0xA3, 0xB3, 0xC3, 0xD3, 0xE3, 0xF3], "R"),
+            (&[0xDA], "RWW"),
+            (&[0x1A, 0x3A], "RWRW"),
+        ];
+        let mut covered = 0;
+        for &(ops, kinds) in expected {
+            for &op in ops {
+                let mut apu = Apu::new();
+                apu.cpu.pc = 0x0400;
+                apu.ram[0x0400] = op;
+                apu.ram[0x0401] = 0x40;
+                apu.ram[0x0402] = 0x41;
+                apu.cpu.x = 0x42;
+                apu.cpu.y = 0x43;
+                apu.step();
+                let log: String = apu.bus_log.iter().collect();
+                assert_eq!(log, kinds, "opcode {op:02X}");
+                assert!(access_offsets(op).len() >= kinds.len(), "opcode {op:02X}");
+                covered += 1;
+            }
+        }
+        let timed = (0..=255u8).filter(|&op| !access_offsets(op).is_empty()).count();
+        assert_eq!(covered, timed);
+    }
+
+    #[test]
+    fn incw_decw_match_16_bit_arithmetic() {
+        for op in [0x1Au8, 0x3A] {
+            for w in (0..=0xFFFFu32).step_by(0x55).chain([0x00FF, 0x0100, 0xFFFF, 0x0000, 0x7FFF, 0x8000]) {
+                let mut apu = Apu::new();
+                apu.cpu.pc = 0x0400;
+                apu.ram[0x0400..0x0402].copy_from_slice(&[op, 0x40]);
+                apu.ram[0x40] = w as u8;
+                apu.ram[0x41] = (w >> 8) as u8;
+                apu.step();
+                let w = w as u16;
+                let r = if op == 0x1A { w.wrapping_sub(1) } else { w.wrapping_add(1) };
+                assert_eq!(u16::from_le_bytes([apu.ram[0x40], apu.ram[0x41]]), r, "{op:02X} {w:04X}");
+                assert_eq!(apu.cpu.psw & FLAG_Z != 0, r == 0);
+                assert_eq!(apu.cpu.psw & FLAG_N != 0, r & 0x8000 != 0);
+            }
+        }
+    }
+
+    /// A timer counter read on the last cycle of `MOV Y,dp` sees a tick that
+    /// happens during the instruction.
+    #[test]
+    fn timer_read_sees_tick_within_instruction() {
+        let mut apu = Apu::new();
+        apu.control = 0x01;
+        apu.timers[0] = Timer { enabled: true, target: 1, stage: 0, counter: 0, acc: 0 };
+        // MOV Y,$FD at cycle 126: the tick at cycle 128 falls on its read.
+        apu.tick_timers(126);
+        apu.cpu.pc = 0x0400;
+        apu.ram[0x0400..0x0402].copy_from_slice(&[0xEB, 0xFD]);
+        apu.step();
+        assert_eq!(apu.cpu.y, 1);
+        // Same read one cycle earlier misses it.
+        let mut apu2 = Apu::new();
+        apu2.control = 0x01;
+        apu2.timers[0] = Timer { enabled: true, target: 1, stage: 0, counter: 0, acc: 0 };
+        apu2.tick_timers(124);
+        apu2.cpu.pc = 0x0400;
+        apu2.ram[0x0400..0x0402].copy_from_slice(&[0xEB, 0xFD]);
+        apu2.step();
+        assert_eq!(apu2.cpu.y, 0);
+        // The cycles of the instruction are not counted twice.
+        apu2.flush_timers();
+        assert_eq!(apu2.timers[0].acc, 127);
+    }
 
     /// Base cycle count (branches not taken) of every opcode, cross-checked
     /// against published SPC700 timing tables.
