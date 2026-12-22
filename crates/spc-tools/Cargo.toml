@@ -1,0 +1,13 @@
+[package]
+name = "spc-tools"
+description = "Song analysis (notes, sample tuning, loops, tempo) and MIDI/WAV writers for SPC files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+serde = ["dep:serde"]
+
+[dependencies]
+spc-core.workspace = true
+serde = { version = "1", features = ["derive"], optional = true }

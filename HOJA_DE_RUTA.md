@@ -1,0 +1,186 @@
+# SPC Deck · Hoja de ruta hasta la 1.0
+
+**Última revisión** · 22 de diciembre de 2026
+
+**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.8.0-1`. Ambos ejecutables del sistema indican `0.8.0` y `pacman -Qk spcdeck` encontró los 36 archivos.
+
+**Código y paquete** · **0.8.0-1**, composición con bancos SPC, vista previa de MIDI y medición del ritmo de audio. Se validó `dist/spcdeck-0.8.0-1-x86_64.pkg.tar.zst`. [Guía rápida](docs/GUIA-0.8.0.md).
+
+**Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La prioridad es comprobar los cortes y la aceleración percibida en *Schala’s Theme* con la salida física. También quedan pruebas presenciales de Academia.
+
+## Por dónde retomar
+
+1. Trabajar en el árbol que contiene este archivo. Al registrar esta revisión era `/mnt/disco16t/spcdeck-0.5.0`. La copia de Descargas corresponde a la 0.4.2.
+2. Comparar `git status --short`, la versión de `Cargo.toml`, `packaging/arch/PKGBUILD` y `pacman -Q spcdeck`. El código fuente y el programa instalado pueden estar en versiones distintas.
+3. Consultar el [historial de versiones del README](README.md#historial-de-versiones) para identificar cuándo se incorporó cada función. Revisar en esta hoja las pruebas pendientes.
+4. El árbol de trabajo contiene cambios preparados, modificaciones posteriores y archivos nuevos sin seguimiento, entre ellos `apps/spcdeck-gui/src/editor/midi.rs`. Conservar la carpeta completa al cambiar de agente. La instalación de la 0.8.0 ya está confirmada.
+5. Reproducir `ct-306.spc` desde el principio al 100 %, con el búfer habitual de 1024. Anotar el porcentaje de **Salida medida** tras siete segundos y a los 30 y 60 segundos, además de Omitidos, Fuera de plazo y Errores. Distinguir el pulso estimado de la velocidad audible.
+6. Para la 1.0.0 comenzar por ampliar la comparación con libgme en tramos de la introducción y posteriores. Revisar los bucles de `dkc-05.spc` y `ct-306.spc` sin forzar repeticiones.
+
+## Decisiones del usuario
+
+- **Linux**. Actualizar el paquete nativo `spcdeck` con `pacman` en la misma instalación. Mantener `/usr/bin/spcdeck`, `/usr/bin/spcdeck-gui` y `/usr/share/applications/spcdeck.desktop`. Evitar una segunda instalación, accesos duplicados y entregas AppImage.
+- **Windows**. En espera hasta que el usuario lo solicite. Existen un guion y un flujo manual sin validar. La publicación para Linux puede avanzar de forma independiente.
+- **Interfaz**. Mantener los nombres en español, los iconos representativos y los colores de los ocho canales. Acompañar las acciones nuevas con texto o ayuda al pasar el puntero.
+
+## Qué llegó en la 0.5.0
+
+La 0.5.0 incorporó las correcciones previstas para la 0.4.3 y adelantó parte de las tres versiones siguientes. La [guía de uso](docs/GUIA-0.5.0.md) describe los controles de aquella versión.
+
+| Área | Ya disponible |
+| --- | --- |
+| Estabilidad | Detección de bucles con dos tolerancias, compresión de patrones, medidor de memoria, análisis completo al exportar, saltos en segundo plano y aviso de cambios pendientes. |
+| Estudio | Proyectos `.spcdeck` de formato 1, autoguardado cada 12 segundos, recuperación, deshacer y rehacer, copiar entre canciones y reproducción desde el proyecto cuando el SPC no cabe. |
+| Mezcla e instrumentos | Ocho canales, nivel, panorama, silencio, solo, onda, espectro, ADSR, ganancia y recorte BRR, bucle, reemplazo WAV y efectos por nota. |
+| Academia | Piano con sonido, manos, acordes, tonalidad, digitación sugerida, metrónomo, ejercicios de tres niveles, historial, PDF y MusicXML. |
+| Composición | Proyecto en blanco con el banco de la demo e importación de MIDI 0 y 1 con división PPQN. |
+| Reproductor y Laboratorio | Biblioteca SNES por juego, autor o título, preferencias de audio, paneles plegables, F11, colores de acento, registros y RAM. ZIP integrado, RSN y 7z con 7-Zip, FLAC y OGG con FFmpeg. Script700 parcial. |
+
+## 0.6.0 · Mezcla e instrumentos BRR
+
+**Objetivo**. Que lo escuchado, lo guardado y lo exportado coincidan de forma predecible.
+
+- [x] En Laboratorio, **Ir a PC** conserva la dirección y la posición anterior. **Volver a RAM** las recupera tras varios saltos o tras abrir Registros. **Inicio** lleva a `0000`. Hay pruebas con eventos de ratón hasta `FFFF`.
+- [x] Verificar en PCM y WAV panorama extremo, niveles 0 %, 100 % y 200 %, silencio y solo. Probar guardado, reapertura, fijación única de la mezcla, deshacer y rehacer.
+- [x] Ofrecer **Original**, **Proyecto actual** y **Última escucha** en la exportación. Señalar si hay cambios posteriores. Conservar el banco original al guardar ediciones BRR en el formato 1 mediante un campo opcional.
+- [x] Probar dos salidas virtuales ALSA, búferes de 64 y 128 muestras a 48 kHz, vuelta a Auto y dispositivo inexistente. Comprobar que el último salto solicitado prevalece. El panel de preferencias informa de bloques recibidos, omitidos y errores.
+- [x] Comprobar recorte, inversión, ganancia, bucle y copia independiente de una muestra BRR compartida en el banco de prueba. Validar la RAM completa tras deshacer, rehacer y reabrir. Rechazar la operación si falta espacio sin sobrescribir el banco.
+- [x] Comparar volumen, tono, ADSR y eco de una nota con fundido, vibrato, deslizamiento y cambio de eco entre proyecto directo y SPC reconstruido. Coincidieron los registros en cinco instantes. La guía explica la rejilla de 4 ms y los pasos de efectos desde 20 ms.
+- [x] Probar dos procesos interrumpidos, recuperación por separado, guardado y compatibilidad con el borrador anterior. Repetir 15 veces tras corregir la liberación de bloqueos.
+- [ ] Verificar la ventana real y la salida física. Repetir la demo y una canción real con canal 1 a la izquierda y canal 2 al 50 %, guardar, reabrir, escuchar el WAV y comparar tras fijar. Probar dos dispositivos, búfer pequeño, Auto y saltos rápidos. Registrar dispositivo, frecuencia, bloques, errores y cortes audibles.
+
+**Resultados de la 0.6.0** · 62 pruebas superadas con las dos salidas virtuales. La demo, *Morning Sunlight* y *Jungle Groove* conservaron la energía de cada canal al reabrir el proyecto. Tras fijar la mezcla, el cambio de nivel RMS fue inferior al 0,04 % en ambos canales de los tres casos. *Jungle Groove* también permitió comprobar la exportación directa de un arreglo demasiado grande para un SPC. Se generaron capturas de las seis vistas, el inspector, la RAM y el salto a PC en 1440×940 y 1024×680. Se repitió la comparación con libgme de las cinco pistas de referencia con correlaciones de 0,924 a 0,998 durante los primeros cuatro segundos.
+
+El paquete se validó con `pacman -Qp` y `pacman -U --print`. En una carpeta temporal ambos binarios del paquete indicaron 0.6.0. Se creó y reconstruyó la demo, se volvió a leer su SPC y se exportaron WAV estéreo, MIDI, IT, muestras, MusicXML y PDF. La comprobación de audio virtual no permite evaluar cortes en altavoces. La ventana en el escritorio y el teclado MIDI físico siguen pendientes.
+
+## 0.7.0 · Academia de piano
+
+**Objetivo**. Que la práctica mida de forma útil el ritmo y las notas de cada mano.
+
+- [x] Probar voces con cruce breve, percusión y silencios. El reparto usa la mediana de cada canal, se puede corregir en **Manos** y señala ambigüedades. Comprobar inversiones, tonalidad transpuesta y posiciones de cinco dedos.
+- [x] Probar con datos simulados la liberación de notas del teclado del PC, ratón y MIDI, incluidas entradas simultáneas, cambio de octava, pausa, salida de Academia y desconexión. Comprobar la selección del puerto después de una renumeración ALSA.
+- [x] Verificar metrónomo, aciertos, errores y omisiones al 50 %, 75 % y 100 %, en Esperar notas y Ritmo. Probar la vuelta de B a A y que una omisión antigua no se cuente repetidamente.
+- [x] Completar ejercicios simulados de 2, 4 y 8 compases con errores conocidos, guardar y volver a leer los resultados. Verificar la comparación entre sesiones, la lectura de entradas antiguas y el guardado en dos ventanas.
+- [x] Comparar las notas de cada ejercicio con MusicXML y PDF. Validar XML con xmllint, comprobar la suma de duraciones por compás y revisar dos páginas A4 con Poppler. Comprobar sostenidos, becuadros, ligaduras, silencios y continuación al pasar de página.
+- [ ] Probar en escritorio real con teclado MIDI USB, desconexión y reconexión físicas. Abrir MusicXML en un editor musical y comprobar la impresión en papel.
+- [ ] Comprobar la salida física del usuario con la 0.7.0, incluyendo la mezcla y el caso de saltos de audio de la 0.6.0.
+
+### Audio de la 0.7.0
+
+Se reprodujo un corte de la 0.6.0 al coincidir una lectura de la interfaz de 250 µs con un bloque de 1024 cuadros estéreo. Se sustituían por silencio los 2048 valores del bloque. La salida espera ahora un máximo de un cuarto del periodo, limitado a 3 ms, solo cuando el reproductor está ocupado. Reutiliza los vectores de visualización y libera las copias antiguas del emulador fuera del bloqueo. Se corrigió además la pausa al preescuchar una edición desde un punto distinto del inicio.
+
+En la misma prueba se obtuvieron cero diferencias con la señal de referencia. En una ejecución aislada a 48 kHz con ALSA virtual, 8064 lecturas de RAM y cinco saltos, se recuperaron 396 bloques, sin omisiones, plazos excedidos ni errores. El WAV de la demo coincidió byte por byte con el de la instalación 0.6.0. Se mantuvieron las preferencias del usuario.
+
+La demo y las cinco canciones de referencia cumplieron los plazos con 1024 cuadros y en la prueba aislada con 128. Con las demás pruebas en paralelo se observaron ocho retrasos a 128 cuadros en la demo. La salida física y el servidor PipeWire no estuvieron accesibles desde el entorno de desarrollo.
+
+**Comprobaciones** · 78 pruebas superadas en compilación optimizada con las salidas ALSA virtuales. Se renderizaron las vistas principales, el piano en práctica y el historial a 1440×940 y 1024×680. Los dos binarios extraídos del paquete indicaron 0.7.0. Se comprobó el lanzador, la reproducción virtual, la reconstrucción de la demo y la exportación WAV, MIDI, IT, muestras, PDF y MusicXML.
+
+## 0.8.0 · MIDI y composición desde cero
+
+El objetivo de esta versión fue elegir el banco y revisar cómo se reparten las ocho voces antes de sustituir las notas.
+
+- [x] Crear composiciones desde la demo o un banco SPC elegido en **Proyecto**. Analizar el banco en segundo plano, permitir cancelar y elegir la muestra para dibujar notas.
+- [x] Revisar cada canal y cada tecla de percusión, asignar muestra, voz inicial, voz fija, prioridad y octava. Indicar el instante y motivo de cada omisión. Probar cancelación, deshacer y rehacer.
+- [x] Probar MIDI 0 y 1 con cambios de tempo entre pistas, nueve notas simultáneas, percusión, eventos truncados y notas sin cierre. Conservar las teclas del canal 10 al exportar mediante un campo opcional `drum_key` del formato 1.
+- [x] Copiar entre afinaciones separadas una octava y comprobar posición, duración y altura con el redondeo del registro de tono. Probar percusión con muestra, ruido y registros fuera de rango.
+- [x] Guardar y reabrir un arreglo creado desde cero con tres notas y otro importado de 90 notas después de retirar el archivo de banco de prueba. Coincidieron las notas, el PCM y el MIDI exportados antes y después de reabrir. libgme reprodujo ambos SPC con correlación superior a 0,99999 en los dos primeros segundos.
+- [x] Probar secuencias largas, compresión y límites de bucles. Con 8192 notas en 1048 segundos se ahorraron 63 390 bytes. En *Jungle Groove* se detectaron 8167 notas en 305 segundos sin un bucle confirmado. La compresión ahorró 7920 bytes. Quedan 64 135 bytes necesarios frente a 14 677 contiguos disponibles. Se comprobó que el proyecto conserva la duración completa y el último evento sin recortar el arreglo.
+- [ ] Validar con el dispositivo físico el ritmo de salida y los saltos, además del teclado MIDI USB, los diálogos del escritorio y la impresión de partituras.
+
+### Velocidad de reproducción y pulso estimado
+
+El usuario observó aceleración desde el principio de *Schala’s Theme* (`ct-306.spc`) y una lectura de 109 BPM en la 0.7.0. El análisis ahora contrasta los intervalos de ataque de voces independientes cuando la estimación global encaja mal con esas voces. Para esta pista resulta aproximadamente 82 BPM. Es una estimación para la rejilla y el metrónomo. El reproductor mantiene el reloj del SPC. La caché de análisis pasa a versión 7 y se conserva la identidad de la canción para el historial.
+
+Al comparar el WAV de la 0.7.0 instalada con libgme a 32 kHz en 17 ventanas a lo largo de 146 segundos, el desfase máximo fue de una muestra. El paquete 0.8.0 produjo un WAV idéntico con `--rate 32000 --tag-length --no-lowpass`. La comparación independiente de la 0.8.0 con libgme en 16 ventanas, desde 0 hasta 144 segundos, mostró también un máximo de una muestra. La correlación de la forma de onda varió entre 0,91 y 1. No se reprodujo una aceleración acumulada en estos archivos. Falta medir la salida en vivo.
+
+Se comprobó con la demo y `ct-306.spc` que cambiar solo la estimación de BPM deja el audio y la posición intactos a 32, 44,1, 48 y 96 kHz. En **Preferencias** se mide la cantidad de cuadros solicitados por segundo frente al reloj monotónico. El botón con velocímetro muestra el efecto combinado de **Velocidad** y **Tempo** y los devuelve al 100 %.
+
+### Pruebas de la 0.8.0
+
+Pasaron 89 pruebas en modo optimizado con ALSA virtual. Se renderizó la interfaz, incluida la vista previa MIDI, a 1440×940 y 1024×680. Al ejecutar las pruebas en paralelo hubo ocho bloques fuera de plazo en la demo a 128 cuadros y uno durante la prueba de RAM a 1024. En la repetición aislada, la demo y seis canciones cumplieron los plazos a 128 y 1024 cuadros. En 7808 lecturas de RAM y cinco saltos se recuperaron 351 bloques, sin omisiones, retrasos ni errores. El servidor PipeWire y el dispositivo de audio físico no estaban accesibles.
+
+Se verificaron el paquete con `pacman -Qp` y `pacman -U --print`, el lanzador y los dos ejecutables extraídos en una carpeta temporal. Ambos indicaron 0.8.0. Se reconstruyó la demo, se abrió su SPC y se exportaron WAV, MIDI, IT, muestras, PDF y MusicXML. El sistema de archivos de la instalación estaba en modo de solo lectura.
+
+## 1.0.0 · Estabilidad y compatibilidad
+
+**Objetivo**. Publicar una versión estable para el entorno Linux del usuario. El objetivo multiplataforma original queda condicionado a su decisión sobre Windows.
+
+- [ ] Ampliar el corpus de comparación con libgme. Revisar diferencias de nivel, desfase, afinación, bucles falsos y final de canción. Probar también tramos posteriores a la introducción.
+- [ ] Completar por etapas Script700. Quedan secciones de datos, inclusiones y extensiones. Definir los límites de lectura y ejecución, probar archivos conocidos y explicar las instrucciones incompatibles.
+- [ ] Evaluar la sincronización opcional de envolventes, el desensamblador SPC700 en Laboratorio y la edición interactiva en terminal. Hoy la terminal ofrece el subcomando `edit`.
+- [ ] Medir tiempo de análisis, memoria y respuesta de la interfaz con bibliotecas grandes. Revisar el rendimiento con reproducciones largas y búsquedas repetidas.
+- [ ] Verificar apertura de proyectos de formato 1, preferencias, biblioteca, caché, historial y borradores tras actualizar. Si cambia el formato, documentar y probar la migración con una copia.
+- [ ] Validar la actualización real desde el paquete anterior y la vuelta a ese paquete con datos de prueba. Revisar el lanzador, el icono y las dependencias opcionales con y sin FFmpeg y 7-Zip.
+
+**Cierre**. Publicar resultados de pruebas automáticas y manuales, límites conocidos, guía actualizada y paquete nativo verificado. Registrar qué objetivos opcionales se aplazaron.
+
+## Casos que conviene conservar
+
+| Canción | Archivo de referencia | Resultado en 0.5.0 |
+| --- | --- | --- |
+| Chrono Trigger · Morning Sunlight | `ct-103.spc` | SPC reconstruido y reabierto |
+| Donkey Kong Country · Jungle Groove | `dkc-05.spc` | El arreglo completo funciona desde el proyecto. El SPC excede la memoria disponible |
+| Final Fantasy VI · The Mines of Narshe | `ff6-102.spc` | SPC reconstruido y reabierto |
+| Zelda · Beginning of the Journey | `loz3-02.spc` | SPC reconstruido y reabierto |
+| Super Metroid · Opening | `sm-15.spc` | SPC reconstruido y reabierto |
+
+La reconstrucción pasó de **2 de 5** en la 0.4.2 a **4 de 5** en la 0.5.0. Reabrir el archivo comprueba que se puede leer. La fidelidad musical requiere comparar el audio. Para *Jungle Groove*, el arreglo de 305 segundos necesitó 64 135 bytes y el mayor bloque libre fue de 14 677. La exportación directa produjo un WAV de 305,5 segundos. Evitar forzar un bucle falso o recortar la canción sin avisar.
+
+En la 0.5.0 pasaron **53 pruebas**. Se renderizaron las seis vistas y el inspector sin pantalla a 1440×940 y 1024×680. Quedó pendiente probar la ventana en una sesión gráfica real, la salida física y un teclado MIDI físico. La comparación de los primeros cuatro segundos con libgme dio correlaciones entre 0,924 y 0,998 en las cinco pistas.
+
+## Dónde trabajar
+
+| Código | Responsabilidad |
+| --- | --- |
+| [spc-core](crates/spc-core/src/) | CPU, DSP, BRR y Script700 |
+| [spc-tools](crates/spc-tools/src/) | `analysis.rs`, `arrange.rs`, `instrument.rs`, `import.rs`, `midi.rs` y `score.rs` |
+| [spcdeck-engine](crates/spcdeck-engine/src/) | Reproducción, salida de audio, práctica, MIDI, caché y exportación |
+| [Interfaz gráfica](apps/spcdeck-gui/src/) | `laboratory.rs` para la RAM, `workbench.rs` para mezcla, `inspector.rs` para BRR, `project.rs` y `drafts.rs` para guardado, `editor.rs`, `practice_ui.rs`, `history.rs` y `views.rs` |
+| [Terminal](apps/spcdeck/src/) | Comandos en `cli.rs` y terminal interactiva en `tui/` |
+| [Paquete Arch](packaging/arch/PKGBUILD) | Instalación, dependencias, iconos y documentación |
+
+## Comprobaciones antes de publicar
+
+Desde la raíz del proyecto, usar una carpeta temporal para las salidas y aislar los datos de prueba de la sesión habitual.
+
+```bash
+pruebas=$(mktemp -d)
+(
+  set -e
+  export XDG_CONFIG_HOME="$pruebas/config" XDG_CACHE_HOME="$pruebas/cache" XDG_STATE_HOME="$pruebas/state"
+  mkdir -p "$pruebas/capturas"
+  # Solo para las pruebas de Linux. El fichero configura dos dispositivos ALSA sin sonido.
+  # SPCDECK_TEST_SONG admite un SPC local para las pruebas de mezcla y memoria.
+  # SPCDECK_CLOCK_SONG admite una pista para probar la posición con cuatro frecuencias.
+  export SPCDECK_COMPOSITION_DIR="$pruebas"
+  # SPCDECK_BENCH_AUDIO admite rutas separadas por punto y coma para medir tiempos de audio.
+  ALSA_CONFIG_PATH="$PWD/scripts/prueba-alsa.conf" DECK_SHOTS="$pruebas/capturas" cargo test --release --workspace --locked -- --include-ignored
+  ALSA_CONFIG_PATH="$PWD/scripts/prueba-alsa.conf" cargo test --release --workspace --locked -- --include-ignored --nocapture --test-threads=1 audio::tests engine::tests::audio_while
+  cargo build --workspace --release --locked
+  ./target/release/spcdeck demo -o "$pruebas/demo.spc"
+  ./target/release/spcdeck edit rebuild "$pruebas/demo.spc" -o "$pruebas/copia.spc"
+  ./target/release/spcdeck info "$pruebas/copia.spc"
+  ./target/release/spcdeck render "$pruebas/demo.spc" --loops 1 -o "$pruebas/demo.wav"
+  ./target/release/spcdeck export "$pruebas/demo.spc" --midi --it --samples --musicxml --pdf -o "$pruebas/export"
+)
+```
+
+Para comparar con libgme, instalar NumPy y libgme en el entorno de pruebas y ejecutar `python3 scripts/comparar.py "$pruebas/demo.spc" --segundos 4`. Repetir con copias de las pistas de referencia si están disponibles. Para la prueba larga de *Schala’s Theme* usar `python3 scripts/comparar.py "$pruebas/ct-306.spc" --segundos 146 --cada 10` tras copiar la pista en esa carpeta.
+
+1. Revisar la versión de `Cargo.toml`, las entradas locales de `Cargo.lock`, `pkgver`, `pkgrel`, la guía instalada por el PKGBUILD y el README.
+2. Añadir al principio del [historial del README](README.md#historial-de-versiones) una entrada por versión con las funciones y correcciones implementadas y un enlace a su guía si existe. Conservar las entradas anteriores. Registrar aquí las pruebas realizadas y las pendientes.
+3. Para generar el paquete nativo desde la raíz, ejecutar `mkdir -p dist` y después `(cd packaging/arch && PKGEXT=.pkg.tar.zst PKGDEST="$PWD/../../dist" makepkg)`. Comprobar el nombre y la versión del archivo generado con `pacman -Qp`.
+4. Cuando se solicite instalar, actualizar con `sudo pacman -U` seguido de la ruta del paquete concreto. Comprobar `pacman -Qk spcdeck`, `spcdeck --version`, `spcdeck-gui --version` y el acceso del menú. Distinguir siempre entre compilación, instalación y prueba de uso.
+
+## Registro de continuidad
+
+Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar el siguiente paso concreto. Conservar los fallos reproducibles aunque exista una alternativa temporal.
+
+| Fecha | Versión | Avance comprobado | Próxima acción |
+| --- | --- | --- | --- |
+| 2026-12-21 | 0.5.0-1 | Instalación nativa confirmada. 53 pruebas superadas durante el desarrollo. | Probar mezcla, guardado y exportación con salida física para la 0.6.0. |
+| 2026-12-22 | 0.6.0-1 | Paquete nativo comprobado. 62 pruebas con ALSA virtual. La instalación sigue en 0.5.0-1. | Confirmar la actualización y el audio físico. Continuar con la asignación de manos de la 0.7.0. |
+| 2026-12-22 | 0.7.0-1 | Instalación previa 0.6.0-1 confirmada. Paquete 0.7.0-1 validado, 78 pruebas y comparación de audio. | Confirmar actualización y audio físico. Después, selector de banco para composición en 0.8.0. |
+| 2026-12-22 | 0.7.0-1 | Instalación confirmada con pacman y ambos ejecutables. Se documentaron en el README las 11 versiones de la 0.1.0 a la 0.7.0. | Comprobar si persisten los cortes en la salida física y completar las pruebas de Academia. |
+| 2026-12-22 | 0.8.0-1 | 89 pruebas, dos proyectos reabiertos sin el SPC de origen, comparación de *Schala’s Theme* y paquete nativo verificado. Instalación aún en 0.7.0-1. | Validar la actualización y medir el ritmo con la salida física. Continuar con estabilidad y compatibilidad para la 1.0.0. |
+| 2026-12-22 | 0.8.0-1 | Actualización confirmada con pacman y ambos ejecutables. Los 36 archivos están presentes. | Retomar la 1.0.0 por la prueba de audio en vivo con `ct-306.spc`. |

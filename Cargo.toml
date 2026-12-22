@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/spc-core",
+    "crates/spc-tools",
+    "crates/spcdeck-engine",
+    "apps/spcdeck",
+    "apps/spcdeck-gui",
+]
+
+[workspace.package]
+version = "0.8.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["Wagner"]
+repository = "https://github.com/your-user/spcdeck"
+
+[workspace.dependencies]
+spc-core = { path = "crates/spc-core" }
+spc-tools = { path = "crates/spc-tools" }
+spcdeck-engine = { path = "crates/spcdeck-engine", default-features = false }
+
+[profile.dev]
+# Emulation is too slow at opt-level 0 to listen to while debugging.
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 8

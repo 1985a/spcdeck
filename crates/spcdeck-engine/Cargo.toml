@@ -1,0 +1,25 @@
+[package]
+name = "spcdeck-engine"
+description = "Playback engine for SPC Deck: player, loops, seeking, effects, playlist, audio output, export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["audio", "mpris", "midi"]
+audio = ["dep:cpal"]
+mpris = ["dep:souvlaki"]
+midi = ["dep:midir"]
+
+[dependencies]
+parking_lot = "0.13"
+spc-core.workspace = true
+spc-tools = { workspace = true, features = ["serde"] }
+cpal = { version = "0.18", optional = true }
+midir = { version = "0.11", optional = true }
+souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"], optional = true }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+dirs = "7"
+serde_json = "1"

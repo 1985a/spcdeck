@@ -1,0 +1,26 @@
+[package]
+name = "spcdeck-gui"
+description = "SNES SPC music player for Linux with a modern graphical interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "spcdeck-gui"
+path = "src/main.rs"
+
+[features]
+default = ["mpris", "midi"]
+mpris = ["spcdeck-engine/mpris"]
+midi = ["spcdeck-engine/midi"]
+
+[dependencies]
+spcdeck-engine = { workspace = true, features = ["audio"] }
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }
+rfd = "0.17"
+parking_lot = { version = "0.13.0", features = ["arc_lock"] }
+serde_json = "1"
+serde = {version="1",features=["derive"]}
+dirs = "7"
+time = "0.3"
+image = {version="0.25", default-features=false, features=["png"]}

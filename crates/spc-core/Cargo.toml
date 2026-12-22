@@ -1,0 +1,10 @@
+[package]
+name = "spc-core"
+description = "SNES SPC700 + S-DSP emulation core (no dependencies)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[dev-dependencies]

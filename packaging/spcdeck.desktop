@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SPC Deck
+GenericName=Reproductor de música SNES
+Comment=Reproduce archivos SPC de Super Nintendo y muestra las notas en un piano
+Exec=spcdeck-gui %F
+Icon=spcdeck
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+MimeType=audio/x-spc;application/zip;
+Keywords=SNES;SPC;Super Nintendo;piano;chiptune;

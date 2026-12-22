@@ -1,0 +1,245 @@
+use crate::{
+    editor::{Editor, EditorAction},
+    theme::*,
+};
+use eframe::egui::{self, pos2, vec2, Stroke};
+use spcdeck_engine::{
+    spc_core::brr::{self, DecodedSample},
+    spc_tools::{
+        analysis::Modulation,
+        instrument::{InstrumentGuess, InstrumentKind::*},
+        NoteEvent,
+    },
+};
+use std::sync::Arc;
+
+pub struct Inspector {
+    src: u8,
+    sample: DecodedSample,
+    gain: f32,
+    reverse: bool,
+    end: usize,
+    looped: bool,
+    lp: usize,
+    adsr: [u8; 4],
+    motion: Modulation,
+    only: bool,
+    echo: bool,
+    volume: u8,
+}
+impl Inspector {
+    pub fn new(ed: &Editor, src: u8) -> Self {
+        let bank = &ed.base.spc;
+        let dir = ed.arr.globals.dir as usize * 256 + src as usize * 4;
+        let word = |i: usize| u16::from_le_bytes([bank.ram[i & 65535], bank.ram[(i + 1) & 65535]]);
+        let sample = brr::decode_sample(&bank.ram, word(dir), word(dir + 2), 4096);
+        let selected = ed.selected.iter().filter_map(|i| ed.arr.notes.get(*i)).find(|n| n.srcn == src);
+        let n = selected.or_else(|| ed.arr.notes.iter().find(|n| n.srcn == src)).cloned().unwrap_or(NoteEvent {
+            volume: 100,
+            adsr1: 0x8f,
+            adsr2: 0xe0,
+            ..Default::default()
+        });
+        let adsr = [n.adsr1 & 15, (n.adsr1 >> 4) & 7, n.adsr2 >> 5, n.adsr2 & 31];
+        Self {
+            src,
+            end: sample.pcm.len() / 16,
+            lp: sample.loop_start.unwrap_or(0) / 16,
+            looped: sample.loop_start.is_some(),
+            sample,
+            gain: 1.,
+            reverse: false,
+            adsr,
+            motion: n.automation,
+            only: selected.is_some(),
+            volume: n.volume,
+            echo: n.echo,
+        }
+    }
+    fn apply_pcm(&self, ed: &mut Editor) -> Result<(), String> {
+        let mut pcm: Vec<_> = self.sample.pcm[..self.end * 16].iter().map(|s| (*s as f32 * self.gain) as i16).collect();
+        if self.reverse {
+            pcm.reverse();
+        }
+        let (bytes, lp) = brr::encode(&pcm, self.looped.then_some(self.lp * 16));
+        if bytes.len() > self.sample.pcm.len() / 16 * 9 {
+            return Err("La muestra no cabe en el espacio original".into());
+        }
+        let dir = ed.arr.globals.dir as usize * 256;
+        let entry = (dir + self.src as usize * 4) & 65535;
+        let mut others: Vec<u8> = ed.analysis.samples.keys().copied().chain(ed.arr.notes.iter().map(|n| n.srcn)).filter(|s| *s != self.src).collect();
+        others.sort_unstable();
+        others.dedup();
+        let ram = &ed.base.spc.ram;
+        let mut map = spcdeck_engine::spc_tools::arrange::RamMap::new(ram, &ed.arr.globals, &others);
+        map.reserve(dir, (self.src as usize + 1) * 4);
+        let mut at = self.sample.start_addr as usize;
+        if !map.is_free(at, bytes.len()) {
+            // Another SRC or its loop uses these bytes. Copy on write, only redirect our entry.
+            map.reserve(at, self.sample.pcm.len() / 16 * 9);
+            map.reserve_nonzero(ram);
+            let (free, size) = map.largest_free();
+            if size < bytes.len() {
+                return Err("No hay espacio para separar esta muestra sin alterar el banco".into());
+            }
+            at = free;
+        }
+        ed.checkpoint();
+        let bank = &mut Arc::make_mut(&mut ed.base).spc;
+        bank.ram[at..at + bytes.len()].copy_from_slice(&bytes);
+        bank.ram[entry..entry + 2].copy_from_slice(&(at as u16).to_le_bytes());
+        bank.ram[entry + 2..entry + 4].copy_from_slice(&((at + lp) as u16).to_le_bytes());
+        Self::refresh(ed, self.src);
+        Ok(())
+    }
+    pub(crate) fn refresh(ed: &mut Editor, src: u8) {
+        let updated = Self::new(ed, src).sample;
+        if let Some(info) = Arc::make_mut(&mut ed.analysis).samples.get_mut(&src) {
+            info.length = updated.pcm.len();
+            info.looped = updated.loop_start.is_some();
+            (info.base_hz, info.confidence) = spcdeck_engine::spc_tools::analysis::estimate_base_hz(&updated);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_recode(ed: &mut Editor) -> Result<(), String> {
+        let mut ins = Self::new(ed, 0);
+        ins.end = 1;
+        ins.gain = 0.5;
+        ins.reverse = true;
+        ins.looped = true;
+        ins.lp = 0;
+        ins.apply_pcm(ed)
+    }
+    pub fn ui(&mut self, ctx: &egui::Context, ed: &mut Editor, action: &mut EditorAction) -> bool {
+        let mut open = true;
+        let mut done = false;
+        egui::Window::new(format!("\u{f1de}  Instrumento · SRC {:02X}", self.src))
+            .default_pos(ctx.content_rect().center() - vec2(282., (ctx.content_rect().height() / 2. - 20.).min(365.)))
+            .default_size(vec2(550., 736.))
+            .fade_in(false)
+            .open(&mut open)
+            .vscroll(true)
+            .show(ctx, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Instrumento MIDI");
+                    let kind = ed.analysis.instrument_of(self.src).map(|g| g.kind);
+                    egui::ComboBox::from_id_salt("kind").selected_text(kind.map(|k| k.name()).unwrap_or("Automático")).show_ui(ui, |ui| {
+                        for k in [
+                            Piano, Plucked, Harp, Bells, Organ, Strings, Choir, Brass, Flute, Clarinet, Reed, SynthLead, Bass, Kick, Snare, Tom,
+                            HiHat, Cymbal, Percussion,
+                        ] {
+                            if ui.selectable_label(kind == Some(k), k.name()).clicked() {
+                                ed.checkpoint();
+                                if let Some(s) = Arc::make_mut(&mut ed.analysis).samples.get_mut(&self.src) {
+                                    s.instrument = Some(InstrumentGuess { kind: k, confidence: 1. });
+                                    s.percussive = k.is_drum();
+                                }
+                            }
+                        }
+                    });
+                    if ui.button("\u{f56f}  Reemplazar WAV").clicked() {
+                        *action = EditorAction::ReplaceSample(self.src);
+                        done = true;
+                    }
+                });
+                ui.separator();
+                ui.label(format!("Forma de onda BRR   ·   {} muestras a 32 kHz", self.sample.pcm.len()));
+                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.), egui::Sense::hover());
+                let p = ui.painter();
+                p.rect_filled(r, 6., BG);
+                let len = self.end * 16;
+                let n = r.width().max(2.) as usize;
+                p.hline(r.x_range(), r.center().y, Stroke::new(1., LINE));
+                let mut line = Vec::with_capacity(n);
+                for i in 0..n {
+                    let j = if self.reverse { n - 1 - i } else { i };
+                    let part = &self.sample.pcm[j * len / n..((j + 1) * len / n).max(j * len / n + 1)];
+                    let x = r.left() + i as f32;
+                    let y = |s: i16| r.center().y - (s as f32 / 32768. * self.gain).clamp(-1., 1.) * 45.;
+                    line.push(pos2(x, y(part[0])));
+                    let low = y(*part.iter().min().unwrap());
+                    let high = y(*part.iter().max().unwrap());
+                    p.vline(x, high.min(r.center().y)..=low.max(r.center().y), Stroke::new(1., GREEN.gamma_multiply(0.24)));
+                    if low - high > 1. {
+                        p.vline(x, high..=low, Stroke::new(1., GREEN));
+                    }
+                }
+                p.add(egui::Shape::line(line, Stroke::new(1.75, GREEN)));
+                if self.looped {
+                    let x = r.left() + r.width() * self.lp as f32 / self.end as f32;
+                    p.vline(x, r.y_range(), Stroke::new(2., YELLOW));
+                }
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(egui::Slider::new(&mut self.gain, 0.0..=2.0).text("Ganancia"));
+                    ui.checkbox(&mut self.reverse, "Invertir onda");
+                    ui.checkbox(&mut self.looped, "Bucle");
+                });
+                ui.add(egui::Slider::new(&mut self.end, 1..=self.sample.pcm.len() / 16).text("Fin en bloques"));
+                self.lp = self.lp.min(self.end - 1);
+                if self.looped {
+                    ui.add(egui::Slider::new(&mut self.lp, 0..=self.end - 1).text("Inicio del bucle"));
+                }
+                if ui.button("\u{f0c7}  Recodificar BRR en el proyecto").clicked() {
+                    match self.apply_pcm(ed) {
+                        Ok(()) => {
+                            ed.status = "Muestra actualizada".into();
+                            done = true;
+                        }
+                        Err(s) => ed.status = s,
+                    }
+                }
+                ui.separator();
+                ui.heading("\u{f201}  Envolvente ADSR");
+                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.), egui::Sense::hover());
+                let p = ui.painter();
+                p.rect_filled(rect, 5., BG);
+                let point = |x: f32, y: f32| pos2(rect.left() + x * rect.width(), rect.bottom() - 4. - y * 56.);
+                let [a, d, s, r] = self.adsr;
+                let attack = (16 - a) as f32 / 60.;
+                let decay = attack + (8 - d) as f32 / 30.;
+                let level = (s + 1) as f32 / 8.;
+                p.add(egui::Shape::line(
+                    vec![point(0., 0.), point(attack, 1.), point(decay, level), point(0.94, level * (1. - r as f32 / 31.)), point(1., 0.)],
+                    Stroke::new(2., ACCENT),
+                ));
+                egui::Grid::new("adsr grid").num_columns(2).show(ui, |ui| {
+                    for (i, (label, max)) in [("Ataque", 15), ("Decaimiento", 7), ("Sostenido", 7), ("Tasa de caída", 31)].into_iter().enumerate() {
+                        ui.add(egui::Slider::new(&mut self.adsr[i], 0..=max).text(label));
+                        if i % 2 == 1 {
+                            ui.end_row();
+                        }
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(egui::Slider::new(&mut self.volume, 0..=127).text("Volumen"));
+                    ui.checkbox(&mut self.echo, "Eco");
+                    ui.checkbox(&mut self.motion.fade, "Fundido");
+                    ui.checkbox(&mut self.motion.echo_toggle, "Alternar eco a mitad");
+                });
+                ui.add(egui::Slider::new(&mut self.motion.glide, -12..=12).text("Deslizamiento (semitonos)"));
+                ui.add(egui::Slider::new(&mut self.motion.vibrato, 0..=100).text("Vibrato (centésimas, 5 Hz)"));
+                ui.checkbox(&mut self.only, "Solo notas seleccionadas de este instrumento");
+                if ui.button("\u{f00c}  Aplicar envolvente y efectos").clicked() {
+                    ed.checkpoint();
+                    for (i, n) in ed.arr.notes.iter_mut().enumerate() {
+                        if n.srcn != self.src || (self.only && !ed.selected.contains(&i)) {
+                            continue;
+                        }
+                        let [a, d, s, r] = self.adsr;
+                        n.adsr1 = 128 | d << 4 | a;
+                        n.adsr2 = s << 5 | r;
+                        n.echo = self.echo;
+                        n.automation = self.motion.clone();
+                        let scale = self.volume as f32 / n.volume.max(1) as f32;
+                        n.volume = self.volume;
+                        n.vol_l = (n.vol_l as f32 * scale) as i8;
+                        n.vol_r = (n.vol_r as f32 * scale) as i8;
+                    }
+                    ed.status = "Envolvente y automatización actualizadas".into();
+                    done = true;
+                }
+            });
+        open && !done
+    }
+}

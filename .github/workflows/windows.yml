@@ -1,0 +1,18 @@
+name: SPC Deck · Windows x64
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar, compilar y empaquetar
+        shell: pwsh
+        run: ./packaging/windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SPC-Deck-Windows
+          path: dist/*-win64.zip
+          if-no-files-found: error

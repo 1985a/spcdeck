@@ -1,0 +1,22 @@
+[package]
+name = "spcdeck"
+description = "SNES SPC music player for the Linux terminal: TUI, command line, export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "spcdeck"
+path = "src/main.rs"
+
+[features]
+default = ["audio", "mpris", "midi"]
+audio = ["spcdeck-engine/audio"]
+mpris = ["spcdeck-engine/mpris"]
+midi = ["spcdeck-engine/midi"]
+
+[dependencies]
+spcdeck-engine = { workspace = true, default-features = false }
+clap = { version = "4", features = ["derive"] }
+ratatui = "0.30"
+crossterm = "0.29"

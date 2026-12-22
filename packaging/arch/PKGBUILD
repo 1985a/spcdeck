@@ -1,0 +1,44 @@
+# Maintainer: Wagner
+pkgname=spcdeck
+pkgver=0.8.0
+pkgrel=1
+pkgdesc="Reproductor de música SPC (SNES) con interfaz gráfica, terminal y modo para aprender piano"
+arch=('x86_64')
+license=('GPL-3.0-or-later')
+depends=('alsa-lib' 'gcc-libs' 'glibc' 'libxkbcommon' 'libgl')
+optdepends=('ffmpeg: exportar FLAC y OGG' '7zip: abrir archivos RSN y 7z' 'xdg-desktop-portal: diálogos de abrir archivos en la interfaz gráfica')
+makedepends=('rust' 'cargo')
+# Build from the checked-out source tree (run makepkg from packaging/arch).
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/../.."
+  # Optimized for the CPU of the machine that builds it (e.g. Ryzen / Zen 3).
+  export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=native"
+  cargo build --release --locked
+}
+
+check() {
+  cd "$startdir/../.."
+  export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=native"
+  cargo test --release --locked --workspace
+}
+
+package() {
+  cd "$startdir/../.."
+  local bin="${CARGO_TARGET_DIR:-target}/release"
+  local doc="$pkgdir/usr/share/doc/spcdeck"
+  install -Dm755 "$bin/spcdeck" "$pkgdir/usr/bin/spcdeck"
+  install -Dm755 "$bin/spcdeck-gui" "$pkgdir/usr/bin/spcdeck-gui"
+  install -Dm644 packaging/spcdeck.desktop "$pkgdir/usr/share/applications/spcdeck.desktop"
+  install -Dm644 packaging/spcdeck.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/spcdeck.svg"
+  install -Dm644 apps/spcdeck-gui/assets/spcdeck.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/spcdeck.png"
+  install -Dm644 apps/spcdeck-gui/assets/FONT-LICENSE.txt "$pkgdir/usr/share/licenses/spcdeck/FONT-LICENSE.txt"
+  install -Dm644 -t "$doc" docs/GUIA-*.md
+  install -Dm644 -t "$doc/capturas" docs/capturas/{gui-teclados,gui-midi,gui-practica,gui-ram-pc,gui-mezcla,tui-canales,tui-aprender,gui-instrumento,gui-editor}.png
+  # Resolve links in the installed copy. The development roadmap stays in the source tree.
+  sed -e 's/ · \[Hoja de ruta.*(HOJA_DE_RUTA.md)//' -e 's|(docs/|(|g' \
+      -e 's|apps/spcdeck-gui/assets/FONT-LICENSE.txt|../../licenses/spcdeck/FONT-LICENSE.txt|' README.md > "$doc/README.md"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/spcdeck/LICENSE"
+}
