@@ -13,7 +13,7 @@
 1. Trabajar en el árbol que contiene este archivo. Al registrar esta revisión era `/mnt/disco16t/spcdeck-0.5.0`. La copia de Descargas corresponde a la 0.4.2.
 2. Comparar `git status --short`, la versión de `Cargo.toml`, `packaging/arch/PKGBUILD` y `pacman -Q spcdeck`. El código fuente y el programa instalado pueden estar en versiones distintas.
 3. Consultar el [historial de versiones del README](README.md#historial-de-versiones) para identificar cuándo se incorporó cada función. Revisar en esta hoja las pruebas pendientes.
-4. El árbol de trabajo contiene cambios preparados, modificaciones posteriores y archivos nuevos sin seguimiento, entre ellos `apps/spcdeck-gui/src/editor/midi.rs`. Conservar la carpeta completa al cambiar de agente. La instalación de la 0.8.0 ya está confirmada.
+4. El código está bajo control de versiones con git en la rama `main`. El primer commit corresponde a la 0.8.0 y lleva la etiqueta `v0.8.0`. `target/` y `dist/` quedan fuera del repositorio. Hacer un commit al cerrar cada tarea verificada.
 5. Reproducir `ct-306.spc` desde el principio al 100 %, con el búfer habitual de 1024. Anotar el porcentaje de **Salida medida** tras siete segundos y a los 30 y 60 segundos, además de Omitidos, Fuera de plazo y Errores. Distinguir el pulso estimado de la velocidad audible.
 6. Para la 1.0.0 comenzar por ampliar la comparación con libgme en tramos de la introducción y posteriores. Revisar los bucles de `dkc-05.spc` y `ct-306.spc` sin forzar repeticiones.
 
