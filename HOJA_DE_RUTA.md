@@ -4,7 +4,7 @@
 
 **Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.8.0-1`. Ambos ejecutables del sistema indican `0.8.0` y `pacman -Qk spcdeck` encontró los 36 archivos.
 
-**Código y paquete** · **0.8.0-1**, composición con bancos SPC, vista previa de MIDI y medición del ritmo de audio. Se validó `dist/spcdeck-0.8.0-1-x86_64.pkg.tar.zst`. [Guía rápida](docs/GUIA-0.8.0.md).
+**Código y paquete** · **0.8.1-1**, temporizadores en el ciclo exacto de cada acceso y `ENVX` como en el chip. Se validó `dist/spcdeck-0.8.1-1-x86_64.pkg.tar.zst` (36 archivos, ambos ejecutables indican 0.8.1). Pendiente de instalar con `sudo pacman -U`; la versión instalada sigue siendo la 0.8.0-1.
 
 **Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye la primera ronda de compatibilidad: temporizadores en el ciclo exacto de cada acceso y `ENVX` como en el chip. Sigue la comparación con una referencia de DSP precisa. También quedan pruebas presenciales de Academia.
 
@@ -213,3 +213,4 @@ Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar
 | 2026-12-22 | 0.8.0-1 | 89 pruebas, dos proyectos reabiertos sin el SPC de origen, comparación de *Schala’s Theme* y paquete nativo verificado. Instalación aún en 0.7.0-1. | Validar la actualización y medir el ritmo con la salida física. Continuar con estabilidad y compatibilidad para la 1.0.0. |
 | 2026-12-22 | 0.8.0-1 | Actualización confirmada con pacman y ambos ejecutables. Los 36 archivos están presentes. | Retomar la 1.0.0 por la prueba de audio en vivo con `ct-306.spc`. |
 | 2026-12-22 | 1.0.0 en desarrollo | El usuario confirmó que `ct-306.spc` ya no suena acelerado. Repositorio git creado. Corregida la configuración ALSA de pruebas en equipos con tarjeta. Corpus libgme de 271 pistas, temporizadores en el ciclo del acceso y `ENVX` como en el chip. 92 pruebas superadas. Sin paquete nuevo. | Referencia con el `SPC_DSP` de bsnes y revisar las pistas con diferencias de contenido. |
+| 2026-12-22 | 0.8.1-1 | Paquete generado con makepkg: pruebas superadas, 36 archivos, ejecutables en 0.8.1. | Instalar con pacman y comprobar *Secret of Mana* `sd2-43` en la salida física. |

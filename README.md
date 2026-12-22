@@ -1,4 +1,4 @@
-# SPC Deck 0.8.0
+# SPC Deck 0.8.1
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,12 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.8.1 · Compatibilidad del núcleo de sonido
+
+- Los **temporizadores** del chip se leen en el ciclo exacto de cada instrucción. Algunas canciones podían desplazarse de golpe unos milisegundos porque el programa de sonido perdía un pulso. Por ejemplo, *Secret of Mana*, a partir del segundo 17 del tema de créditos.
+- El registro **ENVX**, que indica el volumen de cada voz, se actualiza como en el chip. Los juegos que esperan a ese valor, como *Jurassic Park*, se sincronizan como en la consola.
+- En una comparación con libgme de 271 pistas de 90 juegos, los tramos con diferencias claras bajaron de 93 a 48.
 
 ### 0.8.0 · Composición desde cero, MIDI y medición del audio
 
