@@ -511,11 +511,15 @@ impl Dsp {
             if non & bit != 0 && !silent {
                 output = (self.noise * 2) as i16 as i32;
             }
+            // ENVX shows the envelope this sample was played with: the chip takes
+            // it before the end-of-sample silence and the update for the next one.
+            let envx;
             {
                 let v = &mut self.voices[vi];
                 if self.options.disable_envelope && v.env_mode != EnvMode::Release && v.kon_delay == 0 {
                     v.env = 0x7FF;
                 }
+                envx = (v.env >> 4) as u8;
                 v.out = ((output * v.env) >> 11) & !1;
                 if flg & 0x80 != 0 || (header & 3) == 1 {
                     v.env_mode = EnvMode::Release;
@@ -565,7 +569,7 @@ impl Dsp {
 
             let out = v.out;
             prev_out = out;
-            self.regs[base + V_ENVX] = (v.env >> 4) as u8;
+            self.regs[base + V_ENVX] = envx;
             self.regs[base + V_OUTX] = (out >> 8) as u8;
 
             if self.mute_mask & bit == 0 && !self.fast {
