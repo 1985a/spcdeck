@@ -3,3 +3,4 @@
 *.wav
 *.mid
 /export
+__pycache__/
