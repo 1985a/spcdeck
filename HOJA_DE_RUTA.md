@@ -6,7 +6,7 @@
 
 **Código y paquete** · **0.8.0-1**, composición con bancos SPC, vista previa de MIDI y medición del ritmo de audio. Se validó `dist/spcdeck-0.8.0-1-x86_64.pkg.tar.zst`. [Guía rápida](docs/GUIA-0.8.0.md).
 
-**Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La prioridad es comprobar los cortes y la aceleración percibida en *Schala’s Theme* con la salida física. También quedan pruebas presenciales de Academia.
+**Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye la primera ronda de compatibilidad: temporizadores en el ciclo exacto de cada acceso y `ENVX` como en el chip. Sigue la comparación con una referencia de DSP precisa. También quedan pruebas presenciales de Academia.
 
 ## Por dónde retomar
 
@@ -14,8 +14,8 @@
 2. Comparar `git status --short`, la versión de `Cargo.toml`, `packaging/arch/PKGBUILD` y `pacman -Q spcdeck`. El código fuente y el programa instalado pueden estar en versiones distintas.
 3. Consultar el [historial de versiones del README](README.md#historial-de-versiones) para identificar cuándo se incorporó cada función. Revisar en esta hoja las pruebas pendientes.
 4. El código está bajo control de versiones con git en la rama `main`. El primer commit corresponde a la 0.8.0 y lleva la etiqueta `v0.8.0`. `target/` y `dist/` quedan fuera del repositorio. Hacer un commit al cerrar cada tarea verificada.
-5. Reproducir `ct-306.spc` desde el principio al 100 %, con el búfer habitual de 1024. Anotar el porcentaje de **Salida medida** tras siete segundos y a los 30 y 60 segundos, además de Omitidos, Fuera de plazo y Errores. Distinguir el pulso estimado de la velocidad audible.
-6. Para la 1.0.0 comenzar por ampliar la comparación con libgme en tramos de la introducción y posteriores. Revisar los bucles de `dkc-05.spc` y `ct-306.spc` sin forzar repeticiones.
+5. El 22 de diciembre de 2026 el usuario confirmó con la 0.8.0 instalada y su salida física que `ct-306.spc` ya no suena acelerado. Si vuelve a aparecer, anotar el porcentaje de **Salida medida** y los contadores de **Preferencias**.
+6. La comparación amplia con libgme ya se hizo con `scripts/corpus.py` (ver [Compatibilidad con libgme](#compatibilidad-con-libgme)). Hay una colección de 2812 SPC de 90 juegos en `/run/media/compadre/DATOS8T/DISCORECU/home/compadre/music/OST-Games/SNES`. El siguiente paso es una referencia con el `SPC_DSP` preciso de bsnes para las lecturas de registros del DSP y revisar las pistas con diferencias de contenido. Revisar los bucles de `dkc-05.spc` y `ct-306.spc` sin forzar repeticiones.
 
 ## Decisiones del usuario
 
@@ -93,6 +93,8 @@ El usuario observó aceleración desde el principio de *Schala’s Theme* (`ct-3
 
 Al comparar el WAV de la 0.7.0 instalada con libgme a 32 kHz en 17 ventanas a lo largo de 146 segundos, el desfase máximo fue de una muestra. El paquete 0.8.0 produjo un WAV idéntico con `--rate 32000 --tag-length --no-lowpass`. La comparación independiente de la 0.8.0 con libgme en 16 ventanas, desde 0 hasta 144 segundos, mostró también un máximo de una muestra. La correlación de la forma de onda varió entre 0,91 y 1. No se reprodujo una aceleración acumulada en estos archivos. Falta medir la salida en vivo.
 
+Con la 0.8.0 instalada, el usuario confirmó en su salida física que la pista ya no suena acelerada.
+
 Se comprobó con la demo y `ct-306.spc` que cambiar solo la estimación de BPM deja el audio y la posición intactos a 32, 44,1, 48 y 96 kHz. En **Preferencias** se mide la cantidad de cuadros solicitados por segundo frente al reloj monotónico. El botón con velocímetro muestra el efecto combinado de **Velocidad** y **Tempo** y los devuelve al 100 %.
 
 ### Pruebas de la 0.8.0
@@ -105,7 +107,8 @@ Se verificaron el paquete con `pacman -Qp` y `pacman -U --print`, el lanzador y 
 
 **Objetivo**. Publicar una versión estable para el entorno Linux del usuario. El objetivo multiplataforma original queda condicionado a su decisión sobre Windows.
 
-- [ ] Ampliar el corpus de comparación con libgme. Revisar diferencias de nivel, desfase, afinación, bucles falsos y final de canción. Probar también tramos posteriores a la introducción.
+- [x] Ampliar el corpus de comparación con libgme a 271 pistas de 90 juegos y ventanas hasta el segundo 58. Se corrigieron dos fallos de emulación. Detalle en [Compatibilidad con libgme](#compatibilidad-con-libgme).
+- [ ] Comparar las lecturas de registros del DSP con el `SPC_DSP` preciso de bsnes y revisar las pistas con diferencias de contenido: *NBA Jam* `njte-01`, *Side Pocket* `sidep-07`, *Earthworm Jim 2* `ewj2-01`. Quedan pendientes la afinación, los bucles falsos y el final de canción.
 - [ ] Completar por etapas Script700. Quedan secciones de datos, inclusiones y extensiones. Definir los límites de lectura y ejecución, probar archivos conocidos y explicar las instrucciones incompatibles.
 - [ ] Evaluar la sincronización opcional de envolventes, el desensamblador SPC700 en Laboratorio y la edición interactiva en terminal. Hoy la terminal ofrece el subcomando `edit`.
 - [ ] Medir tiempo de análisis, memoria y respuesta de la interfaz con bibliotecas grandes. Revisar el rendimiento con reproducciones largas y búsquedas repetidas.
@@ -113,6 +116,31 @@ Se verificaron el paquete con `pacman -Qp` y `pacman -U --print`, el lanzador y 
 - [ ] Validar la actualización real desde el paquete anterior y la vuelta a ese paquete con datos de prueba. Revisar el lanzador, el icono y las dependencias opcionales con y sin FFmpeg y 7-Zip.
 
 **Cierre**. Publicar resultados de pruebas automáticas y manuales, límites conocidos, guía actualizada y paquete nativo verificado. Registrar qué objetivos opcionales se aplazaron.
+
+### Compatibilidad con libgme
+
+El 22 de diciembre de 2026 se compararon con libgme 0.6.6 271 pistas de la colección, tres por juego, en ventanas de dos segundos cada diez hasta el segundo 58. Para localizar cada divergencia se compiló el núcleo `Snes_Spc` de libgme con un registro de instrucciones y se comparó instrucción a instrucción con el nuestro. Ese registro y el trazador quedan fuera del repositorio.
+
+| Medida | 0.8.0 | Código actual |
+| --- | --- | --- |
+| Mediana de correlación por ventana | 0,9943 | 0,9999 |
+| Ventanas por debajo de 0,99 | 631 de 1527 | 191 |
+| Ventanas por debajo de 0,9 | 93 | 48 |
+| Pistas con alguna ventana por debajo de 0,9 | 52 | 16 |
+
+**Fallos corregidos**
+
+- *Temporizadores*. Se leían y escribían como al empezar la instrucción, hasta cinco ciclos antes del acceso real. Un bucle de espera podía perder un pulso y desplazar la música. En *Secret of Mana* `sd2-43` el audio se adelantaba 144 muestras a partir del segundo 17,2. Ahora cada acceso a `$F1` y `$FA`–`$FF` se sitúa en su ciclo, con la tabla de blargg verificada en hardware. La fase inicial del divisor sigue a libgme, porque el SPC no la guarda. `INCW` y `DECW` acceden ahora a la memoria en el orden del chip. Con estos cambios, 4,6 millones de instrucciones de `sd2-43` coinciden exactamente con libgme.
+- *ENVX*. Mostraba la envolvente ya actualizada para la muestra siguiente. Ahora muestra la usada en la muestra en curso, como `t_envx_out` en el `SPC_DSP` preciso de bsnes. Los drivers que esperan a una envolvente, como *Jurassic Park*, se sincronizan así como en el chip.
+
+**Diferencias que no son fallos nuestros**
+
+- libgme aplica una ganancia de 1,4 y por eso suena 2,9 dB más fuerte en todas las pistas.
+- La salida de libgme llega cuatro muestras (125 µs) más tarde que su CPU.
+- libgme no carga la ROM de arranque real: deja ceros y los bytes `FF C0` en `$FFFE`. Nosotros usamos la ROM real, que termina en `C0 FF`. *Boogerman* y *Jungle Book* leen esa zona y siguen otro camino en libgme.
+- El DSP rápido de libgme hace visibles los registros en otro punto de la muestra. Las lecturas de `ENVX` en *Air Strike Patrol* y *Jurassic Park* pueden variar en una unidad.
+
+El audio cambia respecto a la 0.8.0, porque los sucesos del temporizador llegan hasta 127 ciclos antes. Los WAV ya no coinciden byte a byte con los de versiones anteriores. La emulación pasó de 128 a 116 veces el tiempo real en *Secret of Mana*.
 
 ## Casos que conviene conservar
 
@@ -165,7 +193,7 @@ pruebas=$(mktemp -d)
 )
 ```
 
-Para comparar con libgme, instalar NumPy y libgme en el entorno de pruebas y ejecutar `python3 scripts/comparar.py "$pruebas/demo.spc" --segundos 4`. Repetir con copias de las pistas de referencia si están disponibles. Para la prueba larga de *Schala’s Theme* usar `python3 scripts/comparar.py "$pruebas/ct-306.spc" --segundos 146 --cada 10` tras copiar la pista en esa carpeta.
+Para comparar con libgme, instalar NumPy y libgme en el entorno de pruebas y ejecutar `python3 scripts/comparar.py "$pruebas/demo.spc" --segundos 4`. Para una colección completa usar `python3 scripts/corpus.py CARPETA --por-carpeta 3 --segundos 60 --cada 10 -o "$pruebas/corpus.csv"`. Tarda menos de un minuto con 271 pistas. Repetir con copias de las pistas de referencia si están disponibles. Para la prueba larga de *Schala’s Theme* usar `python3 scripts/comparar.py "$pruebas/ct-306.spc" --segundos 146 --cada 10` tras copiar la pista en esa carpeta.
 
 1. Revisar la versión de `Cargo.toml`, las entradas locales de `Cargo.lock`, `pkgver`, `pkgrel`, la guía instalada por el PKGBUILD y el README.
 2. Añadir al principio del [historial del README](README.md#historial-de-versiones) una entrada por versión con las funciones y correcciones implementadas y un enlace a su guía si existe. Conservar las entradas anteriores. Registrar aquí las pruebas realizadas y las pendientes.
@@ -184,3 +212,4 @@ Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar
 | 2026-12-22 | 0.7.0-1 | Instalación confirmada con pacman y ambos ejecutables. Se documentaron en el README las 11 versiones de la 0.1.0 a la 0.7.0. | Comprobar si persisten los cortes en la salida física y completar las pruebas de Academia. |
 | 2026-12-22 | 0.8.0-1 | 89 pruebas, dos proyectos reabiertos sin el SPC de origen, comparación de *Schala’s Theme* y paquete nativo verificado. Instalación aún en 0.7.0-1. | Validar la actualización y medir el ritmo con la salida física. Continuar con estabilidad y compatibilidad para la 1.0.0. |
 | 2026-12-22 | 0.8.0-1 | Actualización confirmada con pacman y ambos ejecutables. Los 36 archivos están presentes. | Retomar la 1.0.0 por la prueba de audio en vivo con `ct-306.spc`. |
+| 2026-12-22 | 1.0.0 en desarrollo | El usuario confirmó que `ct-306.spc` ya no suena acelerado. Repositorio git creado. Corregida la configuración ALSA de pruebas en equipos con tarjeta. Corpus libgme de 271 pistas, temporizadores en el ciclo del acceso y `ENVX` como en el chip. 92 pruebas superadas. Sin paquete nuevo. | Referencia con el `SPC_DSP` de bsnes y revisar las pistas con diferencias de contenido. |
