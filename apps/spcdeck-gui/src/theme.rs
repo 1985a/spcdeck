@@ -35,8 +35,12 @@ pub fn dim(c: Color32, f: f32) -> Color32 {
 pub fn apply(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert("fa".into(), egui::FontData::from_static(include_bytes!("../assets/fa-solid-900.ttf")).into());
+    // ♭ ♮ ♯ (a DejaVu Sans subset): egui's fonts lack them, so note names
+    // like "D♯ mayor" showed an empty box.
+    fonts.font_data.insert("music".into(), egui::FontData::from_static(include_bytes!("../assets/music-signs.ttf")).into());
     for family in fonts.families.values_mut() {
         family.push("fa".into());
+        family.push("music".into());
     }
     ctx.set_fonts(fonts);
     let mut v = egui::Visuals::dark();

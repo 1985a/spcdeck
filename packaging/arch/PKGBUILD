@@ -1,6 +1,6 @@
 # Maintainer: Wagner
 pkgname=spcdeck
-pkgver=0.9.7
+pkgver=0.9.8
 pkgrel=1
 pkgdesc="Reproductor de música SPC (SNES) con interfaz gráfica, terminal y modo para aprender piano"
 arch=('x86_64')
@@ -35,6 +35,7 @@ package() {
   install -Dm644 packaging/spcdeck.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/spcdeck.svg"
   install -Dm644 apps/spcdeck-gui/assets/spcdeck.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/spcdeck.png"
   install -Dm644 apps/spcdeck-gui/assets/FONT-LICENSE.txt "$pkgdir/usr/share/licenses/spcdeck/FONT-LICENSE.txt"
+  install -Dm644 apps/spcdeck-gui/assets/MUSIC-SIGNS-LICENSE.txt "$pkgdir/usr/share/licenses/spcdeck/MUSIC-SIGNS-LICENSE.txt"
   install -Dm644 -t "$doc" docs/GUIA-*.md
   install -Dm644 -t "$doc/capturas" docs/capturas/{gui-teclados,gui-midi,gui-practica,gui-ram-pc,gui-mezcla,tui-canales,tui-aprender,gui-instrumento,gui-editor}.png
   # Resolve links in the installed copy. The development roadmap stays in the source tree.

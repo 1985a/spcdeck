@@ -3755,11 +3755,11 @@ dependencies = [
 
 [[package]]
 name = "spc-core"
-version = "0.9.7"
+version = "0.9.8"
 
 [[package]]
 name = "spc-tools"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "serde",
  "spc-core",
@@ -3767,7 +3767,7 @@ dependencies = [
 
 [[package]]
 name = "spcdeck"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "clap",
  "crossterm",
@@ -3777,7 +3777,7 @@ dependencies = [
 
 [[package]]
 name = "spcdeck-engine"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "cpal",
  "dirs",
@@ -3794,7 +3794,7 @@ dependencies = [
 
 [[package]]
 name = "spcdeck-gui"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "dirs",
  "eframe",

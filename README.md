@@ -1,4 +1,4 @@
-# SPC Deck 0.9.7
+# SPC Deck 0.9.8
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,10 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.8 · Sostenidos y bemoles visibles
+
+- Los signos ♯, ♭ y ♮ salían como un recuadro vacío (por ejemplo, en «Tonalidad estimada · D♯ mayor» y en los acordes de **Academia**), porque las fuentes de la interfaz no los tenían. Ahora el programa incluye un subconjunto de DejaVu Sans con solo esos tres signos ([licencia](apps/spcdeck-gui/assets/MUSIC-SIGNS-LICENSE.txt)).
 
 ### 0.9.7 · Corregir intro, bucle y duración
 
