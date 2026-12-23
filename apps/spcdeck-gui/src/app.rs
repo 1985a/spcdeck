@@ -1177,11 +1177,18 @@ impl DeckApp {
             (Some(e), Some(c)) => e.preview.as_ref().map(|p| Arc::ptr_eq(p, c)).unwrap_or(false),
             _ => false,
         };
-        let play_pos = playing_preview.then_some(vis.song_pos);
+        // The original song shares the editor's time line until notes are moved.
+        let playing_original = match (&self.editor, &current) {
+            (Some(e), Some(c)) => Arc::ptr_eq(&e.original, c),
+            _ => false,
+        };
+        let play_pos = (playing_preview || playing_original).then_some(vis.song_pos);
+        let running = !vis.paused && !vis.finished;
         let notation = self.notation;
-        let action = self.editor.as_mut().unwrap().ui(ui, notation, play_pos, &mut self.work.projects.clipboard);
+        let action = self.editor.as_mut().unwrap().ui(ui, notation, play_pos, running, &mut self.work.projects.clipboard);
         match action {
             EditorAction::None => {}
+            EditorAction::Audition(pcm) => self.audition(pcm),
             EditorAction::Play(song, pos) => self.engine.play_unlisted(song, pos),
             EditorAction::BackToOriginal => {
                 let original = self.editor.as_ref().unwrap().original.clone();
@@ -1268,6 +1275,14 @@ impl DeckApp {
                 self.flash(format!("Guardado en {} y añadido a la lista", path.display()));
             }
             Err(e) => self.flash(format!("No se pudo guardar: {e}")),
+        }
+    }
+
+    fn audition(&mut self, pcm: Vec<i16>) {
+        if !self.engine.audition(pcm) {
+            if let Some(ed) = self.editor.as_mut() {
+                ed.status = "Pulsa Escuchar edición u Original una vez para activar el sonido".into();
+            }
         }
     }
 

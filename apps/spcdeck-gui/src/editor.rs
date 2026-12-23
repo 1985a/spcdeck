@@ -29,6 +29,8 @@ struct Drag {
     origin: egui::Pos2,
     /// Notes as they were when the drag started (index, note).
     before: Vec<(usize, NoteEvent)>,
+    /// Semitones of the last moved pitch that was heard.
+    heard: i32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -92,6 +94,14 @@ pub struct Editor {
     pub mix_pending: bool,
     pub stale: bool,
     last_analysis: Option<Arc<Analysis>>,
+    /// Keep the playing position in view.
+    pub follow: bool,
+    /// Play notes and instruments when they are clicked or changed.
+    pub hear_notes: bool,
+    /// The user scrolled by hand: don't follow until this time (egui seconds).
+    manual_until: f64,
+    /// Sound for the player to play over the music (32 kHz stereo).
+    pending_audition: Option<Vec<i16>>,
 }
 
 pub enum EditorAction {
@@ -102,6 +112,8 @@ pub enum EditorAction {
     SaveSpc(SpcFile),
     ExportMidi,
     ReplaceSample(u8),
+    /// Play this short sound (an instrument preview) over the music.
+    Audition(Vec<i16>),
 }
 
 impl Editor {
@@ -136,6 +148,40 @@ impl Editor {
             last_analysis: None,
             budget: None,
             inspector: None,
+            follow: true,
+            hear_notes: true,
+            manual_until: 0.0,
+            pending_audition: None,
+        }
+    }
+
+    /// Queue the sound of `n` as it is now (with the instruments of `base`).
+    fn hear_note(&mut self, n: &NoteEvent) {
+        if self.hear_notes {
+            self.pending_audition = Some(spcdeck_engine::audition::render_note(&self.base.spc, n, n.pitch));
+        }
+    }
+
+    fn hear_first_selected(&mut self) {
+        if let Some(n) = self.selected.first().and_then(|&i| self.arr.notes.get(i)).cloned() {
+            self.hear_note(&n);
+        }
+    }
+
+    /// Play an instrument on its own: its first note in the arrangement, or as the song keyed it.
+    fn hear_instrument(&mut self, srcn: u8, noise: bool) {
+        let n = self
+            .arr
+            .notes
+            .iter()
+            .chain(self.analysis.notes.iter())
+            .find(|n| n.keyed && n.srcn == srcn && n.noise == noise)
+            .or_else(|| self.arr.notes.iter().find(|n| n.srcn == srcn))
+            .cloned();
+        if let Some(n) = n {
+            let was = std::mem::replace(&mut self.hear_notes, true);
+            self.hear_note(&n);
+            self.hear_notes = was;
         }
     }
 
@@ -246,6 +292,7 @@ impl Editor {
                 n.pitch = ((n.pitch as f64 * r).round() as u16).clamp(1, 0x3FFF);
             }
         }
+        self.hear_first_selected();
     }
 
     fn shift_time(&mut self, samples: f64) {
@@ -325,6 +372,7 @@ impl Editor {
         self.arr.notes.push(NoteEvent { voice, start, end, pitch, keyed: true, ..t });
         self.selected = [self.arr.notes.len() - 1].into_iter().collect();
         self.resort();
+        self.hear_first_selected();
     }
 
     pub fn belongs(&self, song: &Arc<Song>) -> bool {
@@ -466,7 +514,9 @@ impl Editor {
         true
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui, notation: Notation, play_pos: Option<u64>, clipboard: &mut Vec<CopiedNote>) -> EditorAction {
+    /// `play_pos`: the position playing in the editor's time, if it is shown;
+    /// `running`: whether it is moving (not paused).
+    pub fn ui(&mut self, ui: &mut egui::Ui, notation: Notation, play_pos: Option<u64>, running: bool, clipboard: &mut Vec<CopiedNote>) -> EditorAction {
         self.studio_tools(ui, clipboard);
         let mut action = EditorAction::None;
         // ---- toolbar
@@ -483,6 +533,10 @@ impl Editor {
                 self.source = ExportSource::Original;
                 action = EditorAction::BackToOriginal;
             }
+            ui.checkbox(&mut self.follow, "\u{f124}  Seguir")
+                .on_hover_text("Desplaza la vista para mostrar lo que está sonando. Al mover la vista a mano se detiene unos segundos");
+            ui.checkbox(&mut self.hear_notes, "\u{f028}  Oír notas")
+                .on_hover_text("Suena la nota con su instrumento al pulsarla, dibujarla o cambiar su altura");
             ui.separator();
             if ui.add_enabled(!self.undo.is_empty(), egui::Button::new("\u{f0e2}  Deshacer")).on_hover_text("Ctrl+Z").clicked() {
                 self.undo();
@@ -572,7 +626,9 @@ impl Editor {
                     ui.selectable_value(&mut self.draw_instrument, None, "Automático");
                     for t in import::instruments(&self.analysis) {
                         let id = (t.attack.srcn, t.attack.noise);
-                        ui.selectable_value(&mut self.draw_instrument, Some(id), t.label);
+                        if ui.selectable_value(&mut self.draw_instrument, Some(id), t.label).clicked() {
+                            self.hear_instrument(id.0, id.1);
+                        }
                     }
                 })
                 .response
@@ -632,6 +688,7 @@ impl Editor {
                 (dx, dy, i.modifiers)
             });
             if dy != 0.0 || dx != 0.0 {
+                self.manual_until = ui.input(|i| i.time) + 4.0;
                 if m.command {
                     let span0 = self.view_secs as f64 * SR;
                     let anchor = ui
@@ -650,6 +707,15 @@ impl Editor {
             }
         }
 
+        // Follow the music: turn the page when the position leaves the view.
+        if let (true, true, Some(pp)) = (self.follow, running, play_pos) {
+            let span = self.view_secs as f64 * SR;
+            let pp = pp as f64;
+            let idle = self.drag.is_none() && ui.input(|i| i.time) >= self.manual_until;
+            if idle && (pp < self.view_start || pp > self.view_start + span * 0.9) {
+                self.view_start = (pp - span * 0.05).max(0.0);
+            }
+        }
         let span = self.view_secs as f64 * SR;
         let vs = self.view_start;
         let x_of = |t: f64| area.left() + ((t - vs) / span) as f32 * area.width();
@@ -780,17 +846,18 @@ impl Editor {
                         let kind = if (pos.x - r.right()).abs() < 6.0 { DragKind::Resize } else { DragKind::Move };
                         self.checkpoint();
                         let before = self.selected.iter().map(|&j| (j, self.arr.notes[j].clone())).collect();
-                        self.drag = Some(Drag { kind, origin: pos, before });
+                        self.drag = Some(Drag { kind, origin: pos, before, heard: 0 });
                     }
                     None => {
                         if !ctrl {
                             self.selected.clear();
                         }
-                        self.drag = Some(Drag { kind: DragKind::Select, origin: pos, before: Vec::new() });
+                        self.drag = Some(Drag { kind: DragKind::Select, origin: pos, before: Vec::new(), heard: 0 });
                     }
                 }
             }
         }
+        let mut heard_pitch = None;
         if let (Some(d), Some(pos)) = (&self.drag, resp.interact_pointer_pos()) {
             let dt = t_of(pos.x) - t_of(d.origin.x);
             match d.kind {
@@ -819,6 +886,9 @@ impl Editor {
                         m.end = end;
                         m.pitch = pitch;
                     }
+                    if dm != d.heard {
+                        heard_pitch = Some(dm);
+                    }
                     if dm != 0 || shift.abs() > 1.0 {
                         let (cnt, first_n) = (d.before.len(), d.before.first().map(|x| x.0));
                         if let Some(j) = first_n {
@@ -839,6 +909,14 @@ impl Editor {
                     let sel = Rect::from_two_pos(d.origin, pos);
                     p.rect_filled(sel, 2.0, Color32::from_rgba_unmultiplied(76, 141, 255, 40));
                     p.rect_stroke(sel, 2.0, Stroke::new(1.0, ACCENT), egui::StrokeKind::Inside);
+                }
+            }
+        }
+        if let Some(dm) = heard_pitch {
+            if let Some(d) = &mut self.drag {
+                d.heard = dm;
+                if let Some(n) = d.before.first().and_then(|(j, _)| self.arr.notes.get(*j)).cloned() {
+                    self.hear_note(&n);
                 }
             }
         }
@@ -885,6 +963,8 @@ impl Editor {
                             format_time(n.start),
                             n.srcn
                         );
+                        let n = n.clone();
+                        self.hear_note(&n);
                     }
                     None => self.selected.clear(),
                 }
@@ -927,6 +1007,10 @@ impl Editor {
                     _ if !kind.is_empty() => format!("{kind}SRC {s:02X}"),
                     _ => format!("SRC {s:02X} · perc."),
                 };
+                if ui.small_button("\u{f04b}").on_hover_text(format!("Escuchar el instrumento SRC {s:02X}")).clicked() {
+                    let noise = self.arr.notes.iter().find(|n| n.srcn == s).map(|n| n.noise).unwrap_or(false);
+                    self.hear_instrument(s, noise);
+                }
                 if ui.button(format!("\u{f1de}  {label}")).on_hover_text("Forma de onda, BRR, envolvente y automatización").clicked() {
                     self.inspector = Some(crate::inspector::Inspector::new(self, s));
                 }
@@ -936,6 +1020,9 @@ impl Editor {
             if panel.ui(ui.ctx(), self, &mut action) {
                 self.inspector = Some(panel);
             }
+        }
+        if let (EditorAction::None, Some(pcm)) = (&action, self.pending_audition.take()) {
+            action = EditorAction::Audition(pcm);
         }
         action
     }

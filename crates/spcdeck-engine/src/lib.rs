@@ -1,5 +1,6 @@
 //! Playback engine shared by the SPC Deck terminal and graphical interfaces.
 
+pub mod audition;
 #[cfg(feature = "audio")]
 pub mod audio;
 pub mod cache;

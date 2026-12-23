@@ -1,4 +1,4 @@
-# SPC Deck 0.9.0
+# SPC Deck 0.9.1
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,12 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.1 · Editor de notas: seguir la música y oír los instrumentos
+
+- **Seguir**: mientras suena la edición o la canción original, la vista del editor pasa de página sola para mostrar lo que está sonando. Si desplazas la vista a mano, deja de seguir durante unos segundos.
+- **Oír notas**: al pulsar una nota, dibujarla, arrastrarla a otra altura o transponerla, suena con su instrumento real (la muestra BRR del juego con su envolvente), incluso con la canción en pausa.
+- Cada instrumento de la lista inferior tiene un botón ▶ para escucharlo solo, y al elegir instrumento en **Dibujar** también suena.
 
 ### 0.9.0 · DSP preciso a nivel de reloj
 

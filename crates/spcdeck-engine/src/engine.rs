@@ -145,6 +145,12 @@ impl Engine {
         g.as_mut().map(f)
     }
 
+    /// Play a short sound over whatever is playing (or paused). False when
+    /// nothing is loaded, so there is no audio stream to play it on.
+    pub fn audition(&self, pcm: Vec<i16>) -> bool {
+        self.with_player(|p| p.audition(pcm)).is_some()
+    }
+
     /// Add files, folders or .zip archives; returns how many songs. Instant:
     /// tags are read in the background.
     pub fn add_path(&mut self, path: &Path) -> usize {

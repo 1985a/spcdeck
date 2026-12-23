@@ -190,6 +190,8 @@ pub struct Player {
     wave: [f32; 512],
     wave_at: usize,
     keys: [KeyTone; 128],
+    /// A note heard from the editor (32 kHz stereo) and where it is.
+    audition: Option<(Vec<i16>, f64)>,
     beat_phase: f64,
     click_age: usize,
     downbeat: bool,
@@ -219,6 +221,7 @@ impl Player {
             wave: [0.; 512],
             wave_at: 0,
             keys: [KeyTone::default(); 128],
+            audition: None,
             beat_phase: -1.,
             click_age: usize::MAX,
             downbeat: false,
@@ -476,6 +479,12 @@ impl Player {
         }
     }
 
+    /// Play a short sound over the music, whether it plays or is paused
+    /// (the editor's instrument preview). A new one replaces the previous.
+    pub fn audition(&mut self, pcm: Vec<i16>) {
+        self.audition = (!pcm.is_empty()).then_some((pcm, 0.0));
+    }
+
     /// Fill interleaved stereo `out` at `rate` Hz.
     pub fn render(&mut self, out: &mut [f32], rate: u32) {
         let step = SR as f64 * self.settings.speed.clamp(0.01, 8.0) / rate as f64;
@@ -498,6 +507,26 @@ impl Player {
             frame[0] = herm(h[0].0, h[1].0, h[2].0, h[3].0).clamp(-1.0, 1.0);
             frame[1] = herm(h[0].1, h[1].1, h[2].1, h[3].1).clamp(-1.0, 1.0);
             self.rs.pos += step;
+        }
+        if let Some((pcm, pos)) = &mut self.audition {
+            let step = SR as f64 / rate as f64;
+            let vol = self.settings.volume as f32 / 32768.0;
+            let frames = pcm.len() / 2;
+            for f in out.chunks_exact_mut(2) {
+                let i = *pos as usize;
+                if i + 1 >= frames {
+                    break;
+                }
+                let t = (*pos - i as f64) as f32;
+                for (c, y) in f.iter_mut().enumerate() {
+                    let v = pcm[i * 2 + c] as f32 * (1.0 - t) + pcm[i * 2 + 2 + c] as f32 * t;
+                    *y = (*y + v * vol).clamp(-1., 1.);
+                }
+                *pos += step;
+            }
+            if *pos as usize + 1 >= frames {
+                self.audition = None;
+            }
         }
         for k in &mut self.keys {
             if k.level < 0.00001 {
