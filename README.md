@@ -1,4 +1,4 @@
-# SPC Deck 0.8.1
+# SPC Deck 0.9.0
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,13 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.0 · DSP preciso a nivel de reloj
+
+- El chip de sonido (**S-DSP**) se emula ahora reloj a reloj, como el de bsnes, el emulador de SNES de referencia en precisión. Cada muestra se reparte en 32 pasos y el programa de sonido lee y escribe los registros en el momento exacto en que lo haría en la consola.
+- En 271 pistas de 90 juegos el sonido es **idéntico muestra a muestra** al de la referencia con el DSP de bsnes.
+- Se conservan todas las funciones: silenciar y solo, nivel por canal, las cuatro interpolaciones, las opciones para desactivar partes del DSP, cambio de tono y de tempo, notas para MIDI y Academia.
+- Exportar y analizar tardan algo más, unas 1,5 veces lo que tardaban. La reproducción sigue sobrada: la emulación va 78 veces más rápido que el tiempo real.
 
 ### 0.8.1 · Compatibilidad del núcleo de sonido
 

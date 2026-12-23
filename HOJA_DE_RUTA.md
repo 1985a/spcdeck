@@ -2,9 +2,9 @@
 
 **Última revisión** · 22 de diciembre de 2026
 
-**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.8.1-1`. Ambos ejecutables del sistema indican `0.8.1` y `pacman -Qk spcdeck` encontró los 36 archivos.
+**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.9.0-1`. Ambos ejecutables del sistema indican `0.9.0` y `pacman -Qk spcdeck` encontró los 36 archivos.
 
-**Código** · Sigue numerado como 0.8.1, pero ya incluye el **DSP preciso a nivel de reloj** de la 1.0.0. Todavía no hay paquete con este cambio: el último paquete generado es `dist/spcdeck-0.8.1-1-x86_64.pkg.tar.zst`, el que está instalado.
+**Código y paquete** · **0.9.0-1**, con el **DSP preciso a nivel de reloj**. Se generó `dist/spcdeck-0.9.0-1-x86_64.pkg.tar.zst` (makepkg con pruebas) y es la versión instalada.
 
 **Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye temporizadores en el ciclo exacto de cada acceso y el DSP preciso a nivel de reloj. Su salida coincide muestra a muestra con el `SPC_DSP` de bsnes en las 271 pistas del corpus. Quedan Script700, rendimiento, migración, pruebas de actualización y pruebas presenciales de Academia.
 
@@ -232,4 +232,5 @@ Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar
 | 2026-12-22 | 0.8.0-1 | Actualización confirmada con pacman y ambos ejecutables. Los 36 archivos están presentes. | Retomar la 1.0.0 por la prueba de audio en vivo con `ct-306.spc`. |
 | 2026-12-22 | 1.0.0 en desarrollo | El usuario confirmó que `ct-306.spc` ya no suena acelerado. Repositorio git creado. Corregida la configuración ALSA de pruebas en equipos con tarjeta. Corpus libgme de 271 pistas, temporizadores en el ciclo del acceso y `ENVX` como en el chip. 92 pruebas superadas. Sin paquete nuevo. | Referencia con el `SPC_DSP` de bsnes y revisar las pistas con diferencias de contenido. |
 | 2026-12-22 | 0.8.1-1 | Paquete generado con makepkg: pruebas superadas, 36 archivos, ejecutables en 0.8.1. | Instalar con pacman y comprobar *Secret of Mana* `sd2-43` en la salida física. |
-| 2026-12-22 | 0.8.1-1 instalada · 1.0.0 en desarrollo | Instalación de la 0.8.1-1 comprobada con pacman y ambos ejecutables. DSP preciso a nivel de reloj, idéntico muestra a muestra a la referencia con el `SPC_DSP` de bsnes en 271 pistas. 97 pruebas superadas. Sin paquete nuevo. | Probar el DSP preciso en la salida física. Seguir con Script700 y el rendimiento con bibliotecas grandes. |
+| 2026-12-22 | 0.8.1-1 instalada · 0.9.0 en desarrollo | Instalación de la 0.8.1-1 comprobada con pacman y ambos ejecutables. DSP preciso a nivel de reloj, idéntico muestra a muestra a la referencia con el `SPC_DSP` de bsnes en 271 pistas. 97 pruebas superadas. Sin paquete nuevo. | Probar el DSP preciso en la salida física. Seguir con Script700 y el rendimiento con bibliotecas grandes. |
+| 2026-12-22 | 0.9.0-1 | Paquete generado con makepkg y pruebas, instalado y comprobado con pacman y ambos ejecutables. Comparación A/B con la 0.8.1: 18 pistas casi iguales y 46 con diferencia medible. En las de más cambio, las notas se desplazan entre 0,1 y 6 ms. El usuario no percibe diferencias de oído. | Seguir con Script700 y el rendimiento con bibliotecas grandes hacia la 1.0.0. |
