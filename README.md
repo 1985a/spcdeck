@@ -1,4 +1,4 @@
-# SPC Deck 0.9.5
+# SPC Deck 0.9.6
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,11 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.6 · Teclados que llegan a los graves
+
+- Los teclados de los ocho canales (pestaña **Reproductor**) iban siempre de C1 a C8, así que las notas de la octava 0 o más graves no tenían tecla aunque sí aparecían en el rollo. Ahora el teclado se amplía por octavas enteras hasta la nota más grave y la más aguda de la canción. Por ejemplo, en *Killer Instinct* llega a C-1.
+- El piano de **Academia** también puede bajar de C0.
 
 ### 0.9.5 · Icono nuevo
 

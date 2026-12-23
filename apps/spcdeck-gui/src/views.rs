@@ -36,7 +36,11 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     let row_h = ((avail.y - 24.0) / 8.0 - 10.0).clamp(44.0, 84.0);
     let info_w = 172.0;
     let meter_w = 104.0;
-    let (lo, hi) = (24, 108);
+    // C1–C8 by default, widened by whole octaves when the song goes lower or higher.
+    let all: Vec<u8> = (0..8).collect();
+    let tr = app.engine.settings.pitch_semitones;
+    let range = app.engine.analysis.as_deref().and_then(|a| pitched_range(a, &all, tr));
+    let (lo, hi) = keyboard_span(range);
     let (ruler, _) = ui.allocate_exact_size(vec2(avail.x, 16.0), Sense::hover());
     let kb_left = ruler.left() + info_w + 12.0;
     let kb_right = ruler.right() - meter_w - 12.0;
@@ -48,7 +52,6 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     ui.painter().text(pos2(ruler.right() - meter_w, ruler.center().y), Align2::LEFT_CENTER, "Volumen L/R", FontId::monospace(11.0), MUTED);
 
     let ana = app.engine.analysis.clone();
-    let tr = app.engine.settings.pitch_semitones;
     let mute = app.engine.settings.effective_mute();
     for v in 0..8usize {
         let (rect, _) = ui.allocate_exact_size(vec2(avail.x, row_h), Sense::hover());
@@ -163,6 +166,12 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             p.rect_filled(rect, 10.0, Color32::from_rgba_unmultiplied(15, 16, 20, 110));
         }
     }
+}
+
+/// Keys shown in the channel view: C1–C8, plus whole octaves to cover `range`.
+fn keyboard_span(range: Option<(i32, i32)>) -> (i32, i32) {
+    let (mn, mx) = range.unwrap_or((24, 107));
+    ((mn.div_euclid(12) * 12).clamp(-24, 24), ((mx.div_euclid(12) + 1) * 12).clamp(108, 128))
 }
 
 fn pitched_range(a: &Analysis, voices: &[u8], tr: i32) -> Option<(i32, i32)> {
@@ -403,7 +412,7 @@ pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
         (need <= max_oct).then(|| {
             let lo = mn.div_euclid(12) * 12;
             let oct = need.max((max_oct).min(need + 1));
-            let lo = (lo - ((oct - need) / 2) * 12).clamp(12, 108 - oct * 12);
+            let lo = (lo - ((oct - need) / 2) * 12).clamp(-24, 120 - oct * 12);
             (lo, lo + oct * 12)
         })
     };
@@ -745,4 +754,18 @@ pub fn registers(ui: &mut egui::Ui, vis: &VisState) {
             .size(14.0),
     );
     ui.label(RichText::new(format!("Puertos de salida   {:02X} {:02X} {:02X} {:02X}", po[0], po[1], po[2], po[3])).monospace().color(MUTED));
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn channel_keyboard_reaches_the_lowest_note() {
+        assert_eq!(super::keyboard_span(None), (24, 108));
+        assert_eq!(super::keyboard_span(Some((40, 90))), (24, 108));
+        // C0 (12) and B-1 (11) get their octave; very high notes widen the top.
+        assert_eq!(super::keyboard_span(Some((12, 90))), (12, 108));
+        assert_eq!(super::keyboard_span(Some((11, 110))), (0, 120));
+        // Killer Instinct goes down to F#-2.
+        assert_eq!(super::keyboard_span(Some((-6, 88))), (-12, 108));
+    }
 }
