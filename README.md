@@ -1,4 +1,4 @@
-# SPC Deck 0.9.3
+# SPC Deck 0.9.4
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,11 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.4 · Notas iluminadas en el editor
+
+- En el **editor de notas**, mientras suena la edición, la canción original o la parte de un instrumento, las notas que están sonando brillan en el rollo. Su nombre se ilumina con el color del canal en la columna de la izquierda, como un teclado.
+- Con **Escuchar su parte** solo se iluminan las notas de ese instrumento.
 
 ### 0.9.3 · Partes de instrumento que sí suenan y teclado iluminado
 

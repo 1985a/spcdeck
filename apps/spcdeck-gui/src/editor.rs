@@ -104,6 +104,8 @@ pub struct Editor {
     pending_audition: Option<Vec<i16>>,
     /// Position playing in the editor's time, as last drawn (for the instrument window).
     pub(crate) play_pos: Option<u64>,
+    /// The sample whose part alone is playing ("Escuchar su parte"), if so.
+    solo_part: Option<u8>,
 }
 
 pub enum EditorAction {
@@ -155,6 +157,7 @@ impl Editor {
             manual_until: 0.0,
             pending_audition: None,
             play_pos: None,
+            solo_part: None,
         }
     }
 
@@ -205,6 +208,7 @@ impl Editor {
         self.last_analysis = Some(analysis);
         // What was heard is not the whole project: exports rebuild it.
         self.stale = true;
+        self.solo_part = Some(srcn);
         Some((song, start))
     }
 
@@ -490,6 +494,7 @@ impl Editor {
         self.preview = Some(song.clone());
         self.last_analysis = Some(analysis);
         self.stale = false;
+        self.solo_part = None;
         self.source = ExportSource::Project;
         song
     }
@@ -582,6 +587,7 @@ impl Editor {
             }
             if ui.button("\u{f1da}  Original").on_hover_text("Volver a escuchar la canción original").clicked() {
                 self.source = ExportSource::Original;
+                self.solo_part = None;
                 action = EditorAction::BackToOriginal;
             }
             ui.checkbox(&mut self.follow, "\u{f124}  Seguir")
@@ -823,8 +829,9 @@ impl Editor {
         p.rect_filled(lane, 4.0, Color32::from_rgb(23, 24, 31));
         p.text(pos2(rect.left() + 6.0, lane.center().y), Align2::LEFT_CENTER, "perc.", FontId::monospace(10.5), MUTED);
 
-        // Notes.
+        // Notes. Those sounding now are lit, and so is their row in the name column.
         let mut hits: Vec<(usize, Rect)> = Vec::new();
+        let mut lit_rows: Vec<(i32, Color32)> = Vec::new();
         for (i, n) in self.arr.notes.iter().enumerate() {
             let (x0, x1) = (x_of(n.start as f64), x_of(n.end as f64).max(x_of(n.start as f64) + 3.0));
             if x1 < area.left() || x0 > area.right() {
@@ -843,11 +850,20 @@ impl Editor {
                 Rect::from_min_max(pos2(x0, y - row_h / 2.0 + 1.0), pos2(x1, y + row_h / 2.0 - 1.0))
             };
             let editable = self.editable(n);
+            let sounding = play_pos.is_some_and(|pp| n.start <= pp && pp < n.end) && self.solo_part.is_none_or(|s| s == n.srcn);
             let mut col = CHANNELS[n.voice as usize];
             if !editable {
                 col = dim(col, 0.3);
             }
-            p.rect_filled(r, 3.0, col);
+            if sounding {
+                p.rect_filled(r.expand(3.0), 5.0, col.gamma_multiply(0.35));
+                p.rect_filled(r, 3.0, col.lerp_to_gamma(Color32::WHITE, 0.45));
+                if !perc {
+                    lit_rows.push((self.midi(n).round() as i32, CHANNELS[n.voice as usize]));
+                }
+            } else {
+                p.rect_filled(r, 3.0, col);
+            }
             if self.selected.contains(&i) {
                 p.rect_stroke(r.expand(1.0), 3.0, Stroke::new(2.0, Color32::WHITE), egui::StrokeKind::Outside);
             }
@@ -863,6 +879,16 @@ impl Editor {
             if editable {
                 hits.push((i, r));
             }
+        }
+        for (m, col) in &lit_rows {
+            if *m < lo || *m >= hi {
+                continue;
+            }
+            let y = y_of(*m as f64);
+            let h = row_h.max(14.0) / 2.0;
+            let key = Rect::from_min_max(pos2(rect.left() + 2.0, y - h + 0.5), pos2(area.left() - 3.0, y + h - 0.5));
+            p.rect_filled(key, 3.0, *col);
+            p.text(pos2(rect.left() + 6.0, y), Align2::LEFT_CENTER, note_name_ascii(*m, notation), FontId::monospace(10.5), BG);
         }
         if let Some(pp) = play_pos {
             let x = x_of(pp as f64);

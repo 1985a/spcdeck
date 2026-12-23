@@ -4,7 +4,7 @@
 
 **Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.9.0-1`. Ambos ejecutables del sistema indican `0.9.0` y `pacman -Qk spcdeck` encontró los 36 archivos.
 
-**Código y paquete** · **0.9.3-1**: además de lo de la 0.9.1 y la 0.9.2, **Escuchar su parte** arranca donde suena el instrumento, las notas cortadas al instante no cuentan como parte y el teclado ilumina las notas. Paquete `dist/spcdeck-0.9.3-1-x86_64.pkg.tar.zst` pendiente de instalar con `sudo pacman -U`.
+**Código y paquete** · **0.9.4-1**: lo de la 0.9.1 a la 0.9.3, más notas iluminadas en el rollo del editor mientras suenan. Paquete `dist/spcdeck-0.9.4-1-x86_64.pkg.tar.zst` pendiente de instalar con `sudo pacman -U`; la instalada es la 0.9.2-1.
 
 **Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye temporizadores en el ciclo exacto de cada acceso y el DSP preciso a nivel de reloj. Su salida coincide muestra a muestra con el `SPC_DSP` de bsnes en las 271 pistas del corpus. Quedan Script700, rendimiento, migración, pruebas de actualización y pruebas presenciales de Academia.
 
@@ -237,3 +237,4 @@ Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar
 | 2026-12-22 | 0.9.1-1 | Editor de notas: seguir la reproducción y oír notas e instrumentos con el DSP (`spcdeck-engine/src/audition.rs`). 98 pruebas y capturas sin pantalla. Paquete generado. | Instalar y probar en la interfaz: seguir con la edición y el original, oír notas en pausa y durante la reproducción. |
 | 2026-12-22 | 0.9.2-1 | Ventana del instrumento: **Escuchar su parte**, **Toda la edición** y teclado de dos octavas con la envolvente en edición. Se mantiene lo añadido en la 0.9.1 a petición del usuario. 100 pruebas y capturas. Paquete generado. | Instalar y probar en la interfaz el teclado y la escucha de una parte. |
 | 2026-12-22 | 0.9.3-1 | El usuario vio instrumentos sin sonido en **Escuchar su parte**. La causa: empezaba en la vista, y había instrumentos que entraban más tarde o que solo tenían notas cortadas al instante (duración cero). Corregido, con el teclado iluminado. Prueba opcional `every_audible_part_sounds` (variable `SPCDECK_PROBE`): todas las partes audibles de seis canciones reales suenan. 102 pruebas. Paquete generado. | Instalar y probar con la canción en la que falló. |
+| 2026-12-22 | 0.9.4-1 | A petición del usuario, las notas que suenan se iluminan también en el rollo del editor, con su fila en la columna de nombres. 102 pruebas y capturas. Paquete generado. | Instalar y probar las 0.9.3 y 0.9.4 con la canción en la que fallaba **Escuchar su parte**. |
