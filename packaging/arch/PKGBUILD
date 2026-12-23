@@ -1,6 +1,6 @@
 # Maintainer: Wagner
 pkgname=spcdeck
-pkgver=0.9.6
+pkgver=0.9.7
 pkgrel=1
 pkgdesc="Reproductor de música SPC (SNES) con interfaz gráfica, terminal y modo para aprender piano"
 arch=('x86_64')

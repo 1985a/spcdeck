@@ -9,6 +9,7 @@ mod inspector;
 mod laboratory;
 mod practice_ui;
 mod project;
+mod repair_ui;
 mod tags;
 mod theme;
 mod views;

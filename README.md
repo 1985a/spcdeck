@@ -1,4 +1,4 @@
-# SPC Deck 0.9.6
+# SPC Deck 0.9.7
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,14 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.7 · Corregir intro, bucle y duración
+
+- Botón **Corregir** (llave inglesa, junto a «Vaciar» en la lista). Analiza todas las canciones de la lista y, a las que les falta la intro, el bucle o la duración, les escribe lo que falta en las etiquetas ID666/xid6, medido por el análisis.
+- Solo toca las incompletas. Si la canción ya trae una duración, se conserva exactamente: se calcula cuántas vueltas del bucle caben y lo que sobra queda como final.
+- Si el bucle detectado no cuadra con la duración que trae el archivo (por ejemplo, un bucle de 1:46 en una canción de 0:19), la canción no se toca y el informe dice por qué.
+- Antes de cambiar un archivo se guarda una copia del original en `~/.local/share/spcdeck/respaldos/<fecha>/`. El informe final tiene un botón **Deshacer**.
+- Trabaja en segundo plano con todos los núcleos menos uno, con barra de progreso y botón **Detener**. Las canciones dentro de archivos comprimidos se saltan.
 
 ### 0.9.6 · Teclados que llegan a los graves
 

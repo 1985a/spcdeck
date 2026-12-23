@@ -326,6 +326,32 @@ impl Engine {
         Ok(target)
     }
 
+    /// Files changed on disk by someone else (tag repair, undo): refresh their
+    /// rows and, if one is playing, its tags.
+    pub fn files_changed(&mut self, paths: &[PathBuf]) {
+        let current = self.playlist.current;
+        let mut playing = None;
+        for (i, item) in self.playlist.items.iter_mut().enumerate() {
+            let Source::File(p) = &item.source else { continue };
+            if !paths.contains(p) {
+                continue;
+            }
+            let Ok(spc) = std::fs::read(p).map_err(|e| e.to_string()).and_then(|d| SpcFile::parse(&d).map_err(|e| e.to_string())) else { continue };
+            let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            *item = Item::from_song(item.source.clone(), &spc, &stem);
+            if Some(i) == current {
+                playing = Some(spc);
+            }
+        }
+        if let (Some(mut spc), Some(old)) = (playing, self.song.clone()) {
+            spc.script = old.spc.script.clone();
+            let song = Arc::new(Song { path: old.path.clone(), display_name: old.display_name.clone(), spc });
+            self.song = Some(song.clone());
+            self.with_player(|pl| pl.song = song);
+        }
+        self.save_session();
+    }
+
     /// The playing song from this point on, as a new SPC (cuts the intro off).
     pub fn snapshot_here(&self) -> Option<SpcFile> {
         if self.song.as_ref()?.spc.sequence.is_some() {

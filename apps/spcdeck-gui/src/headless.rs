@@ -154,3 +154,70 @@ fn render_views() {
         }
     }
 }
+
+/// "Corregir": confirmation, background run and report, on real files in a
+/// temporary folder (backups go to a temporary data dir too).
+#[test]
+fn render_repair() {
+    use crate::repair_ui::{Run, Stage};
+    let tmp = std::env::temp_dir().join(format!("spcdeck-gui-repair-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    std::env::set_var("XDG_DATA_HOME", tmp.join("data"));
+    let mut spc = spcdeck_engine::spc_core::demo::demo_spc();
+    let t = &mut spc.tags;
+    (t.play_seconds, t.fade_ms, t.intro_ticks, t.loop_ticks, t.loop_count, t.end_ticks) = (None, None, None, None, None, None);
+    t.title = "Demo sin bucle".into();
+    std::fs::write(tmp.join("a.spc"), spc.to_bytes()).unwrap();
+    std::fs::write(tmp.join("roto.spc"), b"no es un SPC").unwrap();
+    let jobs = vec![(tmp.join("a.spc"), "Demo sin bucle".to_string()), (tmp.join("roto.spc"), "Archivo roto".to_string())];
+
+    let ctx = egui::Context::default();
+    let mut app = DeckApp::create(&ctx, vec![], false, Some("keys:3:test".into()));
+    ctx.all_styles_mut(|s| s.animation_time = 0.001);
+    let mut textures = Textures::new();
+    let (w, h) = (1440u32, 940u32);
+    let mut frame = |app: &mut DeckApp, name: Option<&str>| {
+        let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(w as f32, h as f32))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+        for (id, changes) in out.textures_delta.set.drain() {
+            for d in changes {
+                let ImageData::Color(img) = d.image;
+                if let Some([x, y]) = d.pos {
+                    let old = textures.get_mut(&id).unwrap();
+                    for (i, row) in img.pixels.chunks(img.width()).enumerate() {
+                        let j = (i + y) * old.width() + x;
+                        old.pixels[j..j + row.len()].copy_from_slice(row);
+                    }
+                } else {
+                    textures.insert(id, (*img).clone());
+                }
+            }
+        }
+        if let (Some(name), Ok(dir)) = (name, std::env::var("DECK_SHOTS")) {
+            raster(&ctx, out, &textures, w, h).save(format!("{dir}/{name}-{w}.png")).unwrap();
+        }
+    };
+    app.repair = Some(Stage::Confirm { jobs: jobs.clone(), in_archives: 1 });
+    for i in 0..3 {
+        frame(&mut app, (i == 2).then_some("Repair-confirm"));
+    }
+    app.repair = Some(Stage::Running(Run::start(jobs, 1).unwrap()));
+    for _ in 0..600 {
+        frame(&mut app, None);
+        if app.repair.as_ref().and_then(|s| s.fixed()).is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(app.repair.as_ref().and_then(|s| s.fixed()), Some(1));
+    for i in 0..3 {
+        frame(&mut app, (i == 2).then_some("Repair-report"));
+    }
+    let fixed = spcdeck_engine::spc_core::SpcFile::parse(&std::fs::read(tmp.join("a.spc")).unwrap()).unwrap();
+    assert!(spcdeck_engine::repair::is_complete(&fixed.tags));
+    let backups = spcdeck_engine::repair::backups_root().unwrap();
+    assert!(backups.starts_with(&tmp));
+    assert!(spcdeck_engine::repair::latest_backup(&backups).is_some());
+    let _ = std::fs::remove_dir_all(&tmp);
+}

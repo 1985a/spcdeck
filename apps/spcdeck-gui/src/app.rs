@@ -56,6 +56,8 @@ pub struct DeckApp {
     search_cache: ((String, usize, usize, u64), Arc<Vec<usize>>),
     /// "\u{f2ed}  Vaciar" was pressed: ask before emptying the list.
     confirm_clear: bool,
+    /// "Corregir": the tag repair window, while open.
+    pub repair: Option<crate::repair_ui::Stage>,
     pub editor: Option<crate::editor::Editor>,
     pub roll_secs: f32,
     pub roll_rows: Option<i32>,
@@ -235,6 +237,7 @@ impl DeckApp {
             toast: None,
             tag_form: None,
             confirm_clear: false,
+            repair: None,
             search_cache: ((String::from("\u{0}"), 0, 0, 0), Arc::new(Vec::new())),
             editor: None,
             roll_secs: 12.0,
@@ -794,6 +797,14 @@ impl DeckApp {
                 {
                     self.confirm_clear = true;
                 }
+                if ui
+                    .small_button("\u{f0ad}")
+                    .on_hover_text("Corregir: añadir intro, bucle y duración a las canciones de la lista que no los tengan")
+                    .clicked()
+                    && self.repair.is_none()
+                {
+                    self.repair = Some(self.repair_jobs());
+                }
                 ui.label(RichText::new(format!("{} SPC", self.engine.playlist.items.len())).size(12.0).color(MUTED));
                 if self.engine.tags_pending > 0 {
                     ui.spinner().on_hover_text(format!("Leyendo etiquetas: faltan {}", self.engine.tags_pending));
@@ -1339,6 +1350,34 @@ impl DeckApp {
         }
     }
 
+    /// The songs "Corregir" will look at: plain files only.
+    fn repair_jobs(&self) -> crate::repair_ui::Stage {
+        use spcdeck_engine::playlist::Source;
+        let items = &self.engine.playlist.items;
+        let jobs: Vec<_> = items
+            .iter()
+            .filter_map(|it| match &it.source {
+                Source::File(p) => Some((p.clone(), if it.title.is_empty() { p.display().to_string() } else { it.title.clone() })),
+                _ => None,
+            })
+            .collect();
+        let in_archives = items.len() - jobs.len();
+        crate::repair_ui::Stage::Confirm { jobs, in_archives }
+    }
+
+    fn repair_window(&mut self, ctx: &egui::Context) {
+        use crate::repair_ui::RepairAction;
+        let Some(stage) = self.repair.as_mut() else { return };
+        match crate::repair_ui::show(stage, ctx) {
+            RepairAction::None => {}
+            RepairAction::Close => self.repair = None,
+            RepairAction::Changed(paths) => {
+                self.engine.files_changed(&paths);
+                self.search_cache.0 .3 = self.search_cache.0 .3.wrapping_add(1);
+            }
+        }
+    }
+
     fn tag_editor(&mut self, ctx: &egui::Context) {
         use crate::tags::TagAction;
         let Some(mut form) = self.tag_form.take() else { return };
@@ -1483,6 +1522,7 @@ impl DeckApp {
         self.handle_keys(&ctx);
         self.take_screenshot(&ctx);
         self.tag_editor(&ctx);
+        self.repair_window(&ctx);
         self.confirm_clear_dialog(&ctx);
 
         let bar = |fill: Color32| egui::Frame::new().fill(fill).inner_margin(egui::Margin::symmetric(16, 10)).stroke(Stroke::new(1.0, LINE));
