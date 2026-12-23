@@ -13,7 +13,7 @@
 1. Trabajar en el árbol que contiene este archivo. Al registrar esta revisión era `/mnt/disco16t/spcdeck-0.5.0`. La copia de Descargas corresponde a la 0.4.2.
 2. Comparar `git status --short`, la versión de `Cargo.toml`, `packaging/arch/PKGBUILD` y `pacman -Q spcdeck`. El código fuente y el programa instalado pueden estar en versiones distintas.
 3. Consultar el [historial de versiones del README](README.md#historial-de-versiones) para identificar cuándo se incorporó cada función. Revisar en esta hoja las pruebas pendientes.
-4. El código está bajo control de versiones con git en la rama `main`. El primer commit corresponde a la 0.8.0 y lleva la etiqueta `v0.8.0`. `target/` y `dist/` quedan fuera del repositorio. Hacer un commit al cerrar cada tarea verificada.
+4. El código está bajo control de versiones con git en la rama `main`, publicado en https://github.com/1985a/spcdeck (público, desde el 23 de diciembre de 2026). El primer commit corresponde a la 0.8.0 y lleva la etiqueta `v0.8.0`. `target/` y `dist/` quedan fuera del repositorio. Hacer un commit al cerrar cada tarea verificada.
 5. El 22 de diciembre de 2026 el usuario confirmó con la 0.8.0 instalada y su salida física que `ct-306.spc` ya no suena acelerado. Si vuelve a aparecer, anotar el porcentaje de **Salida medida** y los contadores de **Preferencias**.
 6. La comparación amplia con libgme ya se hizo con `scripts/corpus.py` (ver [Compatibilidad con libgme](#compatibilidad-con-libgme)). Hay una colección de 2812 SPC de 90 juegos en `/run/media/compadre/DATOS8T/DISCORECU/home/compadre/music/OST-Games/SNES`. La referencia precisa (CPU de libgme con el `SPC_DSP` de bsnes) se compila con `scripts/referencia/preparar.sh` y se usa con `corpus.py --referencia`. Ver [DSP preciso](#dsp-preciso-a-nivel-de-reloj). Revisar los bucles de `dkc-05.spc` y `ct-306.spc` sin forzar repeticiones.
 
@@ -21,7 +21,7 @@
 
 - **Linux**. Actualizar el paquete nativo `spcdeck` con `pacman` en la misma instalación. Mantener `/usr/bin/spcdeck`, `/usr/bin/spcdeck-gui` y `/usr/share/applications/spcdeck.desktop`. Evitar una segunda instalación, accesos duplicados y entregas AppImage.
 - **Windows**. En espera hasta que el usuario lo solicite. Existen un guion y un flujo manual sin validar. La publicación para Linux puede avanzar de forma independiente.
-- **Icono**. El usuario pidió el emblema de cuatro colores de la Super Nintendo con algo que indique música. Se usa el emblema, dibujado en vectores, con corcheas blancas. Es una marca registrada de Nintendo: vale para uso personal, pero hay que sustituirlo antes de publicar el proyecto (GitHub, AUR u otro repositorio público).
+- **Icono**. El usuario pidió el emblema de cuatro colores de la Super Nintendo con algo que indique música. Se usa el emblema, dibujado en vectores, con corcheas blancas. Es una marca registrada de Nintendo. El 23 de diciembre de 2026, avisado del riesgo, el usuario decidió publicar el proyecto en GitHub con este icono y no cambiarlo.
 - **Corregir canciones**. Decisión del usuario: toda la lista de una vez, escribiendo en el propio archivo tras guardar una copia en `~/.local/share/spcdeck/respaldos/`, y solo en las canciones incompletas. Una duración existente se conserva exactamente.
 - **Interfaz**. Mantener los nombres en español, los iconos representativos y los colores de los ocho canales. Acompañar las acciones nuevas con texto o ayuda al pasar el puntero.
 

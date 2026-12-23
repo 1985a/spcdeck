@@ -1,4 +1,4 @@
-# SPC Deck 0.9.8
+# SPC Deck 0.10.0
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -11,7 +11,7 @@ Además de reproducir, sirve para **aprender a tocar las canciones en el piano**
 las notas cayendo sobre un teclado con nombres (Do Re Mi o C D E), un pentagrama con lo
 que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 
-![Interfaz gráfica](docs/capturas/gui-teclados.png)
+![Reproductor: los ocho canales de Schala's Theme (Chrono Trigger) en sus teclados](docs/capturas/0.10/teclados.png)
 
 ## Historial de versiones
 
@@ -160,6 +160,26 @@ Se separaron la reproducción aleatoria y la repetición de una pista o de toda 
 - Se podía exportar la canción a MIDI y WAV, separar las pistas por canal y convertir las muestras BRR a WAV.
 
 ## Capturas
+
+**Mezcla** · *Simian Segue* (Donkey Kong Country), con nivel, panorama y espectro de cada canal.
+
+![Mezcla de ocho canales](docs/capturas/0.10/mezcla.png)
+
+**Rollo** · *Title* (Super Mario World), las notas de cada canal en su color.
+
+![Rollo de piano](docs/capturas/0.10/rollo.png)
+
+**Estudio** · *Seal of Seven Maidens* (The Legend of Zelda: A Link to the Past), en el editor de notas.
+
+![Editor de notas](docs/capturas/0.10/editor.png)
+
+**Academia** · *Opening Theme* (Final Fantasy VI), notas que caen sobre el piano y pentagrama.
+
+![Academia de piano](docs/capturas/0.10/academia.png)
+
+**Laboratorio** · *The Second Truth From the Left* (Secret of Mana), con la RAM del SPC700.
+
+![Laboratorio: RAM del SPC](docs/capturas/0.10/laboratorio.png)
 
 ![Vista previa de la importación MIDI](docs/capturas/gui-midi.png)
 
