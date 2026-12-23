@@ -63,6 +63,119 @@ pub fn save_wav(path: &std::path::Path, sample_rate: u32, channels: u16, samples
     write_wav(io::BufWriter::new(f), sample_rate, channels, samples)
 }
 
+/// Sample format of a studio WAV.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum StudioFormat {
+    /// 32-bit IEEE float: never clips, read by every current DAW.
+    #[default]
+    Float32,
+    /// 24-bit integer PCM.
+    Pcm24,
+}
+
+impl StudioFormat {
+    pub fn bits(self) -> u16 {
+        match self {
+            StudioFormat::Float32 => 32,
+            StudioFormat::Pcm24 => 24,
+        }
+    }
+}
+
+/// WAV for a studio: float or 24-bit samples (1.0 = full scale) and named
+/// markers (`cue ` + `LIST/adtl` labels, at frame positions) that DAWs and
+/// editors show on the clip.
+pub fn save_wav_studio(
+    path: &std::path::Path,
+    sample_rate: u32,
+    channels: u16,
+    samples: &[f32],
+    format: StudioFormat,
+    markers: &[(u64, String)],
+) -> io::Result<()> {
+    let bytes_per = (format.bits() / 8) as u32;
+    let data_len = samples.len() as u32 * bytes_per;
+    let float = format == StudioFormat::Float32;
+    let fmt_len: u32 = if float { 18 } else { 16 };
+    let fact_len: u32 = if float { 12 } else { 0 };
+    let cue_len: u32 = if markers.is_empty() { 0 } else { 8 + 4 + 24 * markers.len() as u32 };
+    let labels: Vec<Vec<u8>> = markers
+        .iter()
+        .enumerate()
+        .map(|(i, (_, name))| {
+            let mut b = ((i + 1) as u32).to_le_bytes().to_vec();
+            b.extend_from_slice(name.as_bytes());
+            b.push(0);
+            b
+        })
+        .collect();
+    let list_body: u32 = labels.iter().map(|l| 8 + l.len() as u32 + (l.len() as u32 & 1)).sum();
+    let list_len: u32 = if markers.is_empty() { 0 } else { 8 + 4 + list_body };
+    let mut f = io::BufWriter::new(std::fs::File::create(path)?);
+    f.write_all(b"RIFF")?;
+    f.write_all(&(4 + 8 + fmt_len + fact_len + 8 + data_len + (data_len & 1) + cue_len + list_len).to_le_bytes())?;
+    f.write_all(b"WAVEfmt ")?;
+    f.write_all(&fmt_len.to_le_bytes())?;
+    f.write_all(&(if float { 3u16 } else { 1 }).to_le_bytes())?;
+    f.write_all(&channels.to_le_bytes())?;
+    f.write_all(&sample_rate.to_le_bytes())?;
+    f.write_all(&(sample_rate * channels as u32 * bytes_per).to_le_bytes())?;
+    f.write_all(&(channels * bytes_per as u16).to_le_bytes())?;
+    f.write_all(&format.bits().to_le_bytes())?;
+    if float {
+        f.write_all(&0u16.to_le_bytes())?;
+        f.write_all(b"fact")?;
+        f.write_all(&4u32.to_le_bytes())?;
+        f.write_all(&((samples.len() / channels.max(1) as usize) as u32).to_le_bytes())?;
+    }
+    f.write_all(b"data")?;
+    f.write_all(&data_len.to_le_bytes())?;
+    let mut buf = Vec::with_capacity(samples.len().min(1 << 20) * bytes_per as usize);
+    for chunk in samples.chunks(1 << 16) {
+        buf.clear();
+        for &x in chunk {
+            match format {
+                StudioFormat::Float32 => buf.extend_from_slice(&x.to_le_bytes()),
+                StudioFormat::Pcm24 => {
+                    let v = (x as f64 * 8_388_608.0).round().clamp(-8_388_608.0, 8_388_607.0) as i32;
+                    buf.extend_from_slice(&v.to_le_bytes()[..3]);
+                }
+            }
+        }
+        f.write_all(&buf)?;
+    }
+    if data_len & 1 == 1 {
+        f.write_all(&[0])?;
+    }
+    if !markers.is_empty() {
+        f.write_all(b"cue ")?;
+        f.write_all(&(cue_len - 8).to_le_bytes())?;
+        f.write_all(&(markers.len() as u32).to_le_bytes())?;
+        for (i, (pos, _)) in markers.iter().enumerate() {
+            let pos = (*pos).min(u32::MAX as u64) as u32;
+            for v in [(i + 1) as u32, pos] {
+                f.write_all(&v.to_le_bytes())?;
+            }
+            f.write_all(b"data")?;
+            for v in [0u32, 0, pos] {
+                f.write_all(&v.to_le_bytes())?;
+            }
+        }
+        f.write_all(b"LIST")?;
+        f.write_all(&(list_len - 8).to_le_bytes())?;
+        f.write_all(b"adtl")?;
+        for l in &labels {
+            f.write_all(b"labl")?;
+            f.write_all(&(l.len() as u32).to_le_bytes())?;
+            f.write_all(l)?;
+            if l.len() & 1 == 1 {
+                f.write_all(&[0])?;
+            }
+        }
+    }
+    f.flush()
+}
+
 /// A WAV file mixed down to mono.
 pub struct WavData {
     pub rate: u32,

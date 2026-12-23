@@ -16,6 +16,8 @@ pub mod midi_in;
 pub mod player;
 pub mod practice;
 pub mod repair;
+pub mod resample;
+pub mod daw;
 pub mod playlist;
 pub mod session;
 pub mod tagloader;

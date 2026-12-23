@@ -89,6 +89,10 @@ pub struct DspOptions {
     pub disable_pmod: bool,
     pub disable_noise: bool,
     pub disable_envelope: bool,
+    /// Leave out the voices' direct sound and keep only the echo return
+    /// (with `disable_echo` the opposite: only the direct sound). The echo
+    /// itself runs as usual, so both halves add up to the full output.
+    pub disable_main: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -959,7 +963,11 @@ impl Dsp {
         }
     }
     fn echo_output(&self, ch: usize) -> i32 {
-        let main = ((self.t_main_out[ch] * self.regs[R_MVOLL + ch * 0x10] as i8 as i32) >> 7) as i16 as i32;
+        let main = if self.options.disable_main {
+            0
+        } else {
+            ((self.t_main_out[ch] * self.regs[R_MVOLL + ch * 0x10] as i8 as i32) >> 7) as i16 as i32
+        };
         let echo = if self.options.disable_echo {
             0
         } else {

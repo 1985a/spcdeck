@@ -17,11 +17,33 @@ pub struct MidiOptions {
     /// Use the guessed instrument of each sample (General MIDI program / drum key)
     /// instead of piano for every voice.
     pub instruments: bool,
+    /// Play the song's own samples from a bank (SoundFont/SFZ) instead of
+    /// General MIDI: sample number → program. Each voice keeps its own
+    /// channel (1-8), drums included, at the pitch the sample really plays.
+    pub bank: Option<std::collections::BTreeMap<u8, u8>>,
+    /// Program for noise notes when `bank` is set.
+    pub noise_program: u8,
+    /// Named markers (song samples) in the conductor track.
+    pub markers: Vec<(u64, String)>,
+    /// Leave out what starts after this song sample and cut notes there
+    /// (to match an audio render of the same length).
+    pub end: Option<u64>,
 }
 
 impl Default for MidiOptions {
     fn default() -> Self {
-        MidiOptions { loops: 1, bpm: None, transpose: 0, ppq: 480, skip_voices: 0, instruments: true }
+        MidiOptions {
+            loops: 1,
+            bpm: None,
+            transpose: 0,
+            ppq: 480,
+            skip_voices: 0,
+            instruments: true,
+            bank: None,
+            noise_program: 0,
+            markers: Vec::new(),
+            end: None,
+        }
     }
 }
 
@@ -85,7 +107,11 @@ pub fn export_midi(a: &Analysis, tags: &Tags, opts: &MidiOptions) -> Vec<u8> {
     let bpm = opts.bpm.or(a.bpm).unwrap_or(120.0);
     let ppq = opts.ppq as f64;
     let to_tick = |s: u64| -> u32 { (s as f64 / SAMPLE_RATE as f64 * bpm / 60.0 * ppq).round() as u32 };
-    let notes = unrolled_notes(a, opts.loops);
+    let mut notes = unrolled_notes(a, opts.loops);
+    if let Some(e) = opts.end {
+        notes.retain(|n| n.start < e);
+        notes.iter_mut().for_each(|n| n.end = n.end.min(e));
+    }
 
     // Percussion samples get distinct drum keys in order of appearance.
     const DRUMS: [u8; 10] = [36, 38, 42, 46, 49, 45, 47, 50, 39, 51];
@@ -104,6 +130,16 @@ pub fn export_midi(a: &Analysis, tags: &Tags, opts: &MidiOptions) -> Vec<u8> {
     let us = (60_000_000.0 / bpm).round() as u32;
     t0.extend_from_slice(&[0x00, 0xFF, 0x51, 0x03, (us >> 16) as u8, (us >> 8) as u8, us as u8]);
     t0.extend_from_slice(&[0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08]);
+    let mut marks: Vec<(u32, &str)> = opts.markers.iter().map(|(s, name)| (to_tick(*s), name.as_str())).collect();
+    marks.sort_by_key(|m| m.0);
+    let mut last = 0;
+    for (tick, name) in marks {
+        vlq(tick - last, &mut t0);
+        t0.extend_from_slice(&[0xFF, 0x06]);
+        vlq(name.len() as u32, &mut t0);
+        t0.extend_from_slice(name.as_bytes());
+        last = tick;
+    }
     tracks.push(track_chunk(&t0));
 
     for voice in 0..8u8 {
@@ -118,7 +154,24 @@ pub fn export_midi(a: &Analysis, tags: &Tags, opts: &MidiOptions) -> Vec<u8> {
         let mut evs: Vec<(u32, u8, Vec<u8>)> = Vec::new(); // (tick, order, bytes)
         let mut program = None;
         let mut first_program = 0u8;
-        for n in &vnotes {
+        if let Some(bank) = &opts.bank {
+            let program_of = |n: &NoteEvent| if n.noise { opts.noise_program } else { bank.get(&n.srcn).copied().unwrap_or(0) };
+            for n in &vnotes {
+                let p = program_of(n);
+                if program.is_none() {
+                    first_program = p;
+                } else if program != Some(p) {
+                    evs.push((to_tick(n.start), 1, vec![0xC0 | voice, p]));
+                }
+                program = Some(p);
+                let key = if n.noise { 60 } else { (a.note_number(n) + opts.transpose).clamp(0, 127) as u8 };
+                let vel = (40 + n.volume as u32 * 87 / 127).clamp(1, 127) as u8;
+                let start = to_tick(n.start);
+                evs.push((start, 2, vec![0x90 | voice, key, vel]));
+                evs.push((to_tick(n.end).max(start + 1), 0, vec![0x80 | voice, key, 0]));
+            }
+        }
+        for n in vnotes.iter().filter(|_| opts.bank.is_none()) {
             let guess = a.instrument_of(n.srcn).filter(|_| opts.instruments);
             if !a.is_percussive(n) {
                 let p = guess.filter(|g| !g.kind.is_drum()).map(|g| g.kind.gm_program()).unwrap_or(0);
@@ -155,7 +208,8 @@ pub fn export_midi(a: &Analysis, tags: &Tags, opts: &MidiOptions) -> Vec<u8> {
         if let Some(g) = vnotes.iter().find_map(|n| a.instrument_of(n.srcn)).filter(|_| opts.instruments) {
             meta_text(0x04, g.kind.name(), &mut body); // instrument name
         }
-        body.extend_from_slice(&[0x00, 0xC0 | pitched_ch, first_program]);
+        let program_ch = if opts.bank.is_some() { voice } else { pitched_ch };
+        body.extend_from_slice(&[0x00, 0xC0 | program_ch, first_program]);
         let mut last = 0u32;
         for (tick, _, bytes) in evs {
             vlq(tick - last, &mut body);
@@ -241,5 +295,31 @@ mod tests {
         assert_eq!(mel.len(), 64, "loop {:?}", a.song_loop);
         // Hi-hat on the drum channel.
         assert!(tracks[3].iter().all(|n| n.1 == 0x99 && n.2 == 42));
+    }
+
+    #[test]
+    fn bank_midi_keeps_each_voice_on_its_channel_with_markers() {
+        let a = analyze(&demo_spc(), &AnalysisOptions::default());
+        let bank: std::collections::BTreeMap<u8, u8> = a.samples.keys().enumerate().map(|(i, &s)| (s, i as u8)).collect();
+        let opts = MidiOptions {
+            loops: 2,
+            bank: Some(bank),
+            noise_program: 99,
+            markers: vec![(32000, "Bucle".into())],
+            ..Default::default()
+        };
+        let mid = export_midi(&a, &demo_spc().tags, &opts);
+        let tracks = parse(&mid);
+        assert_eq!(tracks.len(), 4);
+        for (voice, t) in tracks[1..].iter().enumerate() {
+            assert!(!t.is_empty());
+            assert!(t.iter().all(|n| n.1 == 0x90 | voice as u8), "voz {voice}");
+        }
+        // The melody is unchanged; the noise hi-hat plays key 60 of its own program.
+        assert_eq!(tracks[1].iter().take(8).map(|n| n.2).collect::<Vec<_>>(), DEMO_MELODY[0].to_vec());
+        assert!(tracks[3].iter().all(|n| n.2 == 60));
+        let find = |pat: &[u8]| mid.windows(pat.len()).any(|w| w == pat);
+        assert!(find(b"\xFF\x06\x05Bucle"));
+        assert!(find(&[0xC2, 99]));
     }
 }

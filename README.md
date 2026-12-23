@@ -15,6 +15,16 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 
 ## Historial de versiones
 
+### 0.10.0 · Paquete para DAW
+
+- Botón **DAW** en la barra de exportación (y `spcdeck daw` en la terminal). Crea una carpeta `<canción> (DAW)` con todo lo que necesita un técnico de sonido para trabajar la canción en cualquier DAW: Reaper, FL Studio, Ableton, Cubase, Logic, Bitwig, Studio One, Ardour, LMMS…
+- **Audio**: una pista por canal **sin eco**, el **eco del SNES aparte** y la mezcla completa de referencia. Todas empiezan en 0 y duran lo mismo. Son la salida real del chip, sin el mezclador ni los efectos de SPC Deck y sin el filtro analógico de la consola. Van en WAV de 32 bits en coma flotante o 24 bits, a 32 kHz (sin convertir) o convertidas a 44,1, 48 o 96 kHz con un filtro sinc de alta calidad. Llevan marcadores de intro y de cada vuelta del bucle. Cuando la canción tiene bucle, no hay fundido final y la última vuelta se puede repetir sin cortes.
+- Las pistas sin eco más el eco suman la mezcla, con una diferencia máxima de un paso de 16 bits por pista por el redondeo del chip. Donde el chip recortó la mezcla original porque las voces saturaron, las pistas por separado conservan la señal completa. La guía indica cuántas muestras fueron.
+- **MIDI**: uno con las muestras originales (cada canal en su canal MIDI 1-8, con cambios de programa y la altura real de cada nota) y otro General MIDI. Los dos llevan el tempo y los marcadores, y están alineados con el audio.
+- **Instrumentos**: banco **SoundFont (.sf2)** con todas las muestras, un archivo **SFZ** por muestra y los WAV con su bucle y nota raíz. La envolvente ADSR/GAIN del juego se traduce a la del sampler. El ruido del SNES va como un instrumento más.
+- **Eco**: retardo, realimentación, volúmenes, filtro FIR y canales que lo usan, para recrearlo con plugins.
+- `LEEME.txt` explica cómo montarlo en un DAW; `info.json` y `marcadores.csv` tienen los mismos datos para otros programas. Se incluye una copia del `.spc`.
+
 ### 0.9.8 · Sostenidos y bemoles visibles
 
 - Los signos ♯, ♭ y ♮ salían como un recuadro vacío (por ejemplo, en «Tonalidad estimada · D♯ mayor» y en los acordes de **Academia**), porque las fuentes de la interfaz no los tenían. Ahora el programa incluye un subconjunto de DejaVu Sans con solo esos tres signos ([licencia](apps/spcdeck-gui/assets/MUSIC-SIGNS-LICENSE.txt)).
@@ -239,6 +249,8 @@ Se separaron la reproducción aleatoria y la repetición de una pista o de toda 
     en la lista de órdenes. Se abre y se edita en OpenMPT, Schism Tracker o
     MilkyTracker. (El eco y los efectos de tono del driver no se exportan.)
   - **Pistas por canal (WAV)** para mezclar en un DAW.
+  - **Paquete para DAW**: pistas sin eco, eco aparte, mezcla, MIDI, SoundFont, SFZ,
+    marcadores del bucle y una guía (ver la 0.10.0 en el historial).
   - **Samples BRR → WAV** con punto de bucle y nota raíz (para samplers y trackers).
 - **Teclas multimedia y MPRIS**: play/pausa, siguiente, anterior, posición y
   volumen desde las teclas del teclado, `playerctl`, el módulo `mpris` de Waybar o
@@ -325,6 +337,9 @@ spcdeck play cancion.spc --infinite --interp sinc --mute 8
 
 # Grabar a WAV (48 kHz) más una pista por canal
 spcdeck render *.spc -o wav/ --loops 2 --stems
+
+# Paquete para DAW: pistas por canal sin eco, eco, mezcla, MIDI, SF2, SFZ y guía
+spcdeck daw cancion.spc -o estudio/ --rate 48000 --bits 32 --loops 2
 
 # Exportar MIDI editable y los samples
 spcdeck export cancion.spc --midi --it --samples --pdf --musicxml -o proyecto/

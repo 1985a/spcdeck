@@ -7,6 +7,7 @@ pub mod instrument;
 pub mod it;
 pub mod midi;
 pub mod notes;
+pub mod soundfont;
 pub mod wav;
 
 pub use analysis::{analyze, analyze_with_progress, Analysis, AnalysisOptions, LoopInfo, NoteEvent, NoteTracker, SampleInfo};

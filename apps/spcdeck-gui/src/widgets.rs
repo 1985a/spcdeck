@@ -132,6 +132,15 @@ pub fn level_bar(p: &Painter, rect: Rect, level: f32, color: Color32) {
 
 /// Small rounded "chip" toggle. Returns true when clicked.
 pub fn chip(ui: &mut Ui, on: bool, text: &str, on_color: Color32) -> bool {
+    chip_response(ui, on, text, on_color).clicked()
+}
+
+/// A [`chip`] that explains itself on hover.
+pub fn chip_tip(ui: &mut Ui, on: bool, text: &str, on_color: Color32, tip: &str) -> bool {
+    chip_response(ui, on, text, on_color).on_hover_text(tip).clicked()
+}
+
+fn chip_response(ui: &mut Ui, on: bool, text: &str, on_color: Color32) -> egui::Response {
     let font = FontId::proportional(13.0);
     let galley = ui.painter().layout_no_wrap(text.to_string(), font.clone(), TEXT);
     let size = vec2(galley.size().x + 22.0, 28.0);
@@ -142,7 +151,7 @@ pub fn chip(ui: &mut Ui, on: bool, text: &str, on_color: Color32) -> bool {
     p.rect_filled(rect, 14.0, bg);
     p.rect_stroke(rect, 14.0, Stroke::new(1.0, border), StrokeKind::Inside);
     p.text(rect.center(), Align2::CENTER_CENTER, text, font, fg);
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// Section caption.

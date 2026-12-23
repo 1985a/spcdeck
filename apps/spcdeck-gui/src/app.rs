@@ -2,7 +2,7 @@
 
 use crate::theme::*;
 use crate::views;
-use crate::widgets::{caption, chip, seek_bar};
+use crate::widgets::{caption, chip, chip_tip, seek_bar};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Key, RichText, Sense, Stroke};
 use spcdeck_engine::export::{export_midi_file, export_samples, export_stems, export_wav};
 use spcdeck_engine::spc_core::demo::demo_spc_bytes;
@@ -35,6 +35,9 @@ pub struct ExportChoice {
     pub it: bool,
     pub samples: bool,
     pub rate: u32,
+    /// "Paquete para DAW": stems, echo, MIDI, SoundFont/SFZ and a guide.
+    pub daw: bool,
+    pub daw_pcm24: bool,
 }
 
 pub struct DeckApp {
@@ -232,6 +235,8 @@ impl DeckApp {
                 it: false,
                 samples: false,
                 rate: 48000,
+                daw: false,
+                daw_pcm24: false,
             },
             export_rx: None,
             toast: None,
@@ -360,7 +365,8 @@ impl DeckApp {
         let Some(song) = self.engine.song.clone() else { return };
         let choice = (self.export.wav, self.export.stems, self.export.midi, self.export.samples, self.export.rate, self.export.it);
         let extra = (self.export.flac, self.export.ogg, self.export.xml, self.export.pdf);
-        if !(extra.0 || extra.1 || extra.2 || extra.3 || choice.0 || choice.1 || choice.2 || choice.3 || choice.5) {
+        let daw = self.export.daw.then_some(self.export.daw_pcm24);
+        if !(extra.0 || extra.1 || extra.2 || extra.3 || choice.0 || choice.1 || choice.2 || choice.3 || choice.5 || daw.is_some()) {
             self.flash("Elige al menos un formato");
             return;
         }
@@ -394,6 +400,17 @@ impl DeckApp {
                 base.push_str("_escucha");
             }
             let mut errs = Vec::new();
+            let mut notes = Vec::new();
+            if let Some(pcm24) = daw {
+                use spcdeck_engine::daw::{export_daw, DawOptions};
+                use spcdeck_engine::spc_tools::wav::StudioFormat;
+                let format = if pcm24 { StudioFormat::Pcm24 } else { StudioFormat::Float32 };
+                let opts = DawOptions { rate, format, loops };
+                match export_daw(&dir.join(format!("{base} (DAW)")), &song, &a, &opts, &std::sync::atomic::AtomicBool::new(false)) {
+                    Ok(r) => notes.push(format!("paquete DAW con {} pistas y {} instrumentos", r.stems, r.instruments)),
+                    Err(e) => errs.push(e.to_string()),
+                }
+            }
             for (enabled, ext) in [(extra.0, "flac"), (extra.1, "ogg")] {
                 if enabled {
                     if let Err(e) = spcdeck_engine::export::compressed(&dir.join(format!("{base}.{ext}")), &song, a.clone(), &settings, rate) {
@@ -435,8 +452,12 @@ impl DeckApp {
                     errs.push(e.to_string());
                 }
             }
-            let _ =
-                tx.send(if errs.is_empty() { format!("Exportado en {}", dir.display()) } else { format!("Error al exportar: {}", errs.join("; ")) });
+            let done = if notes.is_empty() { String::new() } else { format!(" ({})", notes.join(", ")) };
+            let _ = tx.send(if errs.is_empty() {
+                format!("Exportado en {}{done}", dir.display())
+            } else {
+                format!("Error al exportar: {}", errs.join("; "))
+            });
         });
         self.flash("Exportando…");
     }
@@ -1066,6 +1087,7 @@ impl DeckApp {
             self.export.midi,
             self.export.it,
             self.export.samples,
+            self.export.daw,
         ]
         .iter()
         .filter(|v| **v)
@@ -1110,6 +1132,18 @@ impl DeckApp {
             ui.separator();
             if chip(ui, self.export.midi, "\u{f11c}  MIDI", color) {
                 self.export.midi = !self.export.midi;
+            }
+            let tip = "Paquete para DAW (Reaper, FL Studio, Ableton, Cubase, Bitwig…): una pista por canal sin eco, el eco aparte, la mezcla, MIDI, banco SoundFont y SFZ con las muestras originales, marcadores del bucle y una guía. Usa la frecuencia elegida.";
+            if chip_tip(ui, self.export.daw, "\u{f1de}  DAW", color, tip) {
+                self.export.daw = !self.export.daw;
+            }
+            if self.export.daw {
+                let bits = if self.export.daw_pcm24 { "24 bits" } else { "32 bits" };
+                egui::ComboBox::from_id_salt("daw_bits").selected_text(bits).width(70.).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.export.daw_pcm24, false, "32 bits flotante")
+                        .on_hover_text("Recomendado: nunca recorta y lo abre cualquier DAW actual.");
+                    ui.selectable_value(&mut self.export.daw_pcm24, true, "24 bits").on_hover_text("Para programas o flujos que pidan PCM entero.");
+                });
             }
             ui.menu_button("\u{f518}  Partitura", |ui| {
                 ui.checkbox(&mut self.export.xml, "\u{f1c9}  MusicXML");

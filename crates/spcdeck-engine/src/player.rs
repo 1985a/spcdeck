@@ -546,6 +546,24 @@ impl Player {
         }
     }
 
+    /// Render native 32 kHz interleaved stereo frames as floats, unclipped:
+    /// with volume 1 and no fade, `x * 32768` gives back the chip's samples exactly.
+    pub fn render_native_f32(&mut self, frames: usize) -> Vec<f32> {
+        let mut out = Vec::with_capacity(frames.min(1 << 24) * 2);
+        for _ in 0..frames {
+            if self.finished {
+                break;
+            }
+            let (l, r) = self.next_source_frame();
+            if self.finished {
+                break;
+            }
+            out.push(l);
+            out.push(r);
+        }
+        out
+    }
+
     /// Render native 32 kHz frames as 16-bit (for export).
     pub fn render_native_i16(&mut self, frames: usize) -> Vec<i16> {
         let mut out = Vec::with_capacity(frames * 2);

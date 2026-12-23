@@ -118,6 +118,22 @@ enum Command {
         #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
         transpose: i32,
     },
+    /// Paquete para DAW: pistas por canal sin eco, eco, mezcla, MIDI, SoundFont, SFZ y guía.
+    Daw {
+        file: PathBuf,
+        /// Carpeta donde crear el paquete (dentro va una carpeta con el nombre de la canción).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Frecuencia de los WAV (32000 = la del chip, sin convertir).
+        #[arg(long, default_value_t = 48000, value_parser=clap::value_parser!(u32).range(8000..=192000))]
+        rate: u32,
+        /// Bits de los WAV: 32 (coma flotante) o 24.
+        #[arg(long, default_value = "32", value_parser = ["24", "32"])]
+        bits: String,
+        /// Vueltas del bucle.
+        #[arg(long, default_value_t = 2, value_parser=clap::value_parser!(u32).range(1..=16))]
+        loops: u32,
+    },
     /// Etiquetas y análisis: bucle, BPM, afinación de los samples.
     Info {
         file: PathBuf,
@@ -231,6 +247,7 @@ fn main() {
         Some(Command::Export { file, output, midi, it, samples, loops, transpose, musicxml, pdf }) => {
             cli::export(&file, output.as_deref(), midi, it, samples, loops, transpose, (musicxml, pdf))
         }
+        Some(Command::Daw { file, output, rate, bits, loops }) => cli::daw(&file, output.as_deref(), rate, bits == "24", loops),
         Some(Command::Info { file, notes }) => cli::info(&file, notes),
         Some(Command::Debug { file, breakpoint, dsp_cheat, port, trace, seconds }) => {
             cli::debug(&file, breakpoint, &dsp_cheat, &port, trace, seconds)

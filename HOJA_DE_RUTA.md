@@ -1,10 +1,10 @@
 # SPC Deck · Hoja de ruta hasta la 1.0
 
-**Última revisión** · 22 de diciembre de 2026
+**Última revisión** · 23 de diciembre de 2026
 
-**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.9.4-1`. El 23 de diciembre el usuario confirmó que funciona lo último añadido: partes de instrumento, teclado iluminado y notas iluminadas en el editor.
+**Versión instalada** · Arch Linux x86-64, paquete `spcdeck 0.9.8-1` (según `pacman -Q` el 23 de diciembre). La 0.9.4 la verificó el usuario; lo añadido en la 0.9.5–0.9.8 está pendiente de que lo pruebe.
 
-**Código y paquete** · **0.9.8-1**: icono (0.9.5), teclados graves (0.9.6), **Corregir** (0.9.7) y los signos ♯ ♭ ♮ visibles. Paquete `dist/spcdeck-0.9.8-1-x86_64.pkg.tar.zst` pendiente de instalar con `sudo pacman -U`; la instalada es la 0.9.4-1.
+**Código y paquete** · **0.10.0-1**: paquete para DAW (botón **DAW** y `spcdeck daw`). Paquete `dist/spcdeck-0.10.0-1-x86_64.pkg.tar.zst` pendiente de instalar con `sudo pacman -U`.
 
 **Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye temporizadores en el ciclo exacto de cada acceso y el DSP preciso a nivel de reloj. Su salida coincide muestra a muestra con el `SPC_DSP` de bsnes en las 271 pistas del corpus. Quedan Script700, rendimiento, migración, pruebas de actualización y pruebas presenciales de Academia.
 
@@ -104,6 +104,18 @@ Se comprobó con la demo y `ct-306.spc` que cambiar solo la estimación de BPM d
 Pasaron 89 pruebas en modo optimizado con ALSA virtual. Se renderizó la interfaz, incluida la vista previa MIDI, a 1440×940 y 1024×680. Al ejecutar las pruebas en paralelo hubo ocho bloques fuera de plazo en la demo a 128 cuadros y uno durante la prueba de RAM a 1024. En la repetición aislada, la demo y seis canciones cumplieron los plazos a 128 y 1024 cuadros. En 7808 lecturas de RAM y cinco saltos se recuperaron 351 bloques, sin omisiones, retrasos ni errores. El servidor PipeWire y el dispositivo de audio físico no estaban accesibles.
 
 Se verificaron el paquete con `pacman -Qp` y `pacman -U --print`, el lanzador y los dos ejecutables extraídos en una carpeta temporal. Ambos indicaron 0.8.0. Se reconstruyó la demo, se abrió su SPC y se exportaron WAV, MIDI, IT, muestras, PDF y MusicXML. El sistema de archivos de la instalación estaba en modo de solo lectura.
+
+## 0.10.0 · Paquete para DAW
+
+**Petición del usuario** · Exportar para mejorar el audio en otra herramienta como FL Studio, que sirva en cualquier DAW y con todo lo que necesite un profesional del audio.
+
+- [x] Pistas sin eco por canal, eco aparte (opción `disable_main` del DSP) y mezcla de referencia, alineadas desde 0, sin el mezclador ni los efectos de SPC Deck. WAV de 32 bits flotante o 24 bits con marcadores `cue`/`labl`. A 32 kHz las muestras son exactamente las del chip.
+- [x] Conversión a 44,1/48/96 kHz con sinc de Kaiser (β 9, 64 coeficientes, una fase exacta por posición): error frente al tono ideal por debajo de 6·10⁻⁶ hasta 12 kHz.
+- [x] Suma de pistas frente a mezcla: el chip redondea el volumen principal por separado en cada pista (como mucho un paso de 16 bits por pista). En *Jungle Groove* (`dkc-05`) hay además 24 muestras en las que el acumulador de voces del chip satura (la mezcla original se queda en −15360). Las pistas sueltas no saturan. El informe separa las dos cosas.
+- [x] MIDI con las muestras originales (canal = voz, programa = muestra, altura real) y General MIDI, con tempo, marcadores y recortado a la duración del audio. Banco SF2, SFZ por muestra y WAV con `smpl`. ADSR/GAIN traducidas a la envolvente del sampler. El ruido del SNES (LFSR de 15 bits) es otro instrumento.
+- [x] Prueba con FluidSynth: el MIDI con el SF2 tiene una similitud cromática de 0,896 (*Schala's Theme*) y 0,885 (*Jungle Groove*) con la mezcla real. Desplazado un semitono baja a 0,08–0,36 y desplazado 2 s, a 0,37–0,57: afinación y alineación correctas.
+- [x] Memoria: como mucho 4 pistas a la vez. *Jungle Groove* (313 s) pasa de 2,1 GB a 950 MB de pico, en 21 s.
+- [ ] Que el usuario abra un paquete en un DAW real (FL Studio con Wine, Reaper, Bitwig…) y compruebe los marcadores, el SF2 y los SFZ. Aquí no había sfizz para comprobar los SFZ con un reproductor real.
 
 ## 1.0.0 · Estabilidad y compatibilidad
 
@@ -244,3 +256,4 @@ Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar
 | 2026-12-23 | 0.9.6-1 | El usuario vio que las notas en C0 del rollo no tenían tecla. Los teclados de canal iban fijos de C1 a C8; ahora se amplían por octavas según la canción. En 28 pistas reales, 6 bajan de C1 (*Killer Instinct* `ki-01` llega a F#-2). 103 pruebas. Paquete generado. | Instalar y comprobar con una pista de *Killer Instinct* o *Contra III*. |
 | 2026-12-23 | 0.9.7-1 | Botón **Corregir** (módulo `repair` del motor y ventana `repair_ui`). Probado sobre copias de 60 pistas de la colección: todas traían duración y ninguna intro ni bucle. Se corrigieron 26; en 21 de ellas sale intro + 2 vueltas, la convención de quien hizo los archivos, lo que confirma la detección. 12 sin bucle ni final detectados, 20 que terminan solas, 2 con un bucle que no cuadra con su duración (no se tocan). 107 pruebas y capturas. Paquete generado. | Instalar y probar **Corregir** con una lista pequeña. Comprobar **Deshacer**. |
 | 2026-12-23 | 0.9.8-1 | Captura del usuario: «D▯ mayor» y «D▯sus2» en Academia. Faltaba el glifo ♯ (U+266F) en las fuentes de egui. Se añade `music-signs.ttf` (DejaVu Sans, solo U+266D–U+266F, 11 KB) como respaldo. Revisados los 90 caracteres no ASCII de las cadenas del programa: ninguno queda sin glifo. 107 pruebas. Paquete generado. | Instalar y comprobar los signos en Academia con una canción en tonalidad con sostenidos. Investigar `notes_keep_coming_in_infinite_loop_after_the_analysis_ends`: falló 1 vez de 11 (en el `check()` de makepkg) y pasó en las otras 10. Es intermitente y no tiene relación con los cambios de este día. |
+| 2026-12-23 | 0.10.0-1 | Paquete para DAW: módulos `daw` y `resample` del motor, `soundfont` de spc-tools, modo banco y marcadores del MIDI, WAV de estudio con marcadores, opción `disable_main` del DSP, botón **DAW** con ayuda y selector de bits, subcomando `spcdeck daw`. Probado con *Schala's Theme* (`ct-306`, sin bucle detectado: dura lo de sus etiquetas con fundido de 9 s) y *Jungle Groove* (`dkc-05`). ffprobe lee los WAV como `pcm_f32le` y `pcm_s24le`. FluidSynth carga el SF2. 114 pruebas, también en el `check()` de makepkg. Paquete generado. | Instalar y abrir un paquete en un DAW. |

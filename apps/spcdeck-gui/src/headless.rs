@@ -80,6 +80,8 @@ fn render_views() {
         {
             let mut name = format!("{tab:?}");
             app.tab = tab;
+            // The keyboards capture shows the export bar with the DAW package on.
+            app.export.daw = i == 0;
             if i == 3 {
                 app.practice.pc_keys = false;
                 app.practice.history.open = false;

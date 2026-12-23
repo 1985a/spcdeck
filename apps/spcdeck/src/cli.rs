@@ -458,3 +458,29 @@ pub fn edit(cmd: crate::EditCmd) -> Res {
         }
     }
 }
+
+pub fn daw(file: &Path, output: Option<&Path>, rate: u32, pcm24: bool, loops: u32) -> Res {
+    use spcdeck_engine::daw::{export_daw, DawOptions};
+    use spcdeck_engine::spc_tools::wav::StudioFormat;
+    let song = load_song(file)?;
+    let a = Arc::new(analyze_with_progress(&song));
+    let root = output.map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
+    let dir = root.join(format!("{} (DAW)", base_name(&song)));
+    let format = if pcm24 { StudioFormat::Pcm24 } else { StudioFormat::Float32 };
+    eprint!("Generando pistas, MIDI e instrumentos… ");
+    let _ = std::io::stderr().flush();
+    let t = std::time::Instant::now();
+    let r = export_daw(&dir, &song, &a, &DawOptions { rate, format, loops }, &std::sync::atomic::AtomicBool::new(false))
+        .map_err(|e| e.to_string())?;
+    eprintln!("listo en {:.1} s.", t.elapsed().as_secs_f64());
+    println!(
+        "✓ {}  ({} pistas de audio, {} instrumentos, {:.1} s; redondeo máximo {:.0} pasos de 16 bits; {} muestras recortadas por el chip en la mezcla original)",
+        r.dir.display(),
+        r.stems,
+        r.instruments,
+        r.seconds,
+        r.sum_error,
+        r.clipped
+    );
+    Ok(())
+}
