@@ -61,6 +61,10 @@ pub struct Apu {
     pub port_out: [u8; 4],
     ipl_enabled: bool,
     cycle_budget: f64,
+    /// CPU cycle at which the current sample period began on the DSP's clock,
+    /// and DSP clocks already run in it.
+    sample_origin: f64,
+    dsp_ran: u32,
     /// Total CPU cycles executed.
     pub cycles: u64,
     /// Song tempo factor: scales CPU speed (and thus the music driver) without changing DSP pitch.
@@ -94,6 +98,8 @@ impl Apu {
             port_out: [0; 4],
             ipl_enabled: false,
             cycle_budget: 0.0,
+            sample_origin: 0.0,
+            dsp_ran: 0,
             cycles: 0,
             tempo: 1.0,
             breakpoint: None,
@@ -141,6 +147,8 @@ impl Apu {
         self.dsp.load(&spc.dsp);
         self.dsp.clear_echo(&mut self.ram);
         self.cycle_budget = 0.0;
+        self.sample_origin = 0.0;
+        self.dsp_ran = 0;
         self.cycles = 0;
         self.break_hit = false;
     }
@@ -211,7 +219,10 @@ impl Apu {
     fn read_reg(&mut self, addr: u16) -> u8 {
         match addr & 0x0F {
             0x2 => self.dsp_addr,
-            0x3 => self.dsp.read(self.dsp_addr),
+            0x3 => {
+                self.sync_dsp();
+                self.dsp.read(self.dsp_addr)
+            }
             0x4..=0x7 => {
                 if let Some(s) = &mut self.script {
                     s.port((addr & 3) as u8);
@@ -240,10 +251,13 @@ impl Apu {
         if let Some(t) = self.touched.as_mut() {
             t[addr as usize] = true;
         }
+        // The DSP reads sample data and the echo buffer from RAM: bring it up to
+        // this bus cycle first, so it sees the byte change exactly when the chip would.
+        self.sync_dsp();
+        self.ram[addr as usize] = value;
         if (0x00F0..=0x00FF).contains(&addr) {
             self.write_reg(addr, value);
         }
-        self.ram[addr as usize] = value;
     }
 
     fn write_reg(&mut self, addr: u16, v: u8) {
@@ -274,6 +288,7 @@ impl Apu {
             }
             0x2 => self.dsp_addr = v,
             0x3 => {
+                self.sync_dsp();
                 if self.dsp_addr < 0x80 {
                     self.dsp.write(self.dsp_addr, v);
                     for &(r, val) in &self.dsp_cheats {
@@ -365,6 +380,10 @@ impl Apu {
         if let Some(s) = &mut self.script {
             s.tick(self.cycles * 2, &mut self.port_in, &self.port_out, &mut self.ram);
         }
+        // Unspent budget means the CPU is behind: the period began that much later.
+        // The DSP may already be into this sample (single steps from the debugger).
+        self.dsp_ran = self.dsp.phase();
+        self.sample_origin = self.cycles as f64 + self.cycle_budget - self.dsp_ran as f64 * self.tempo;
         self.cycle_budget += CYCLES_PER_SAMPLE * self.tempo;
         loop {
             if let Some(bp) = self.breakpoint {
@@ -393,7 +412,24 @@ impl Apu {
             let c = self.step();
             self.cycle_budget -= c as f64;
         }
-        self.dsp.run_sample(&mut self.ram)
+        self.dsp.run(&mut self.ram, crate::dsp::CLOCKS_PER_SAMPLE - self.dsp_ran);
+        self.dsp_ran = crate::dsp::CLOCKS_PER_SAMPLE;
+        self.dsp.take_output().unwrap_or_default()
+    }
+
+    /// Run the DSP up to the bus cycle of the CPU access in progress, so the
+    /// register is read or written on the right clock of the sample.
+    fn sync_dsp(&mut self) {
+        let mut now = self.cycles as f64;
+        if let Some((op, n)) = self.bus {
+            now += access_cycle(op, n.wrapping_sub(1)) as f64;
+        }
+        let clocks = ((now - self.sample_origin) / self.tempo).floor();
+        let target = clocks.clamp(0.0, crate::dsp::CLOCKS_PER_SAMPLE as f64) as u32;
+        if target > self.dsp_ran {
+            self.dsp.run(&mut self.ram, target - self.dsp_ran);
+            self.dsp_ran = target;
+        }
     }
 
     /// Fill `out` with interleaved stereo frames.
@@ -1453,6 +1489,26 @@ mod tests {
         // The cycles of the instruction are not counted twice.
         apu2.flush_timers();
         assert_eq!(apu2.timers[0].acc, 127);
+    }
+
+    #[test]
+    fn dsp_runs_to_the_bus_cycle_of_each_access() {
+        let mut apu = Apu::new();
+        apu.cpu.pc = 0x0400;
+        // NOP ×3 (6 cycles), MOV A,$F3, MOV $20,A.
+        apu.ram[0x0400..0x0409].copy_from_slice(&[0x00, 0x00, 0x00, 0xE4, 0xF3, 0xC4, 0x20, 0x00, 0x00]);
+        for _ in 0..3 {
+            apu.step();
+        }
+        assert_eq!(apu.dsp.phase(), 0, "NOP doesn't touch the DSP");
+        apu.step();
+        assert_eq!(apu.dsp.phase(), 6 + access_cycle(0xE4, 0));
+        let before = apu.cycles as u32;
+        apu.step();
+        assert_eq!(apu.dsp.phase(), before + access_cycle(0xC4, 0), "a RAM write brings the DSP up to date");
+        // The rest of the sample still runs: exactly 32 clocks per sample.
+        apu.run_sample();
+        assert_eq!(apu.dsp.phase(), 0);
     }
 
     /// Base cycle count (branches not taken) of every opcode, cross-checked
