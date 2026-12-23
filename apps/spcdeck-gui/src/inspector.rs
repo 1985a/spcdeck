@@ -8,7 +8,9 @@ use spcdeck_engine::{
     spc_tools::{
         analysis::Modulation,
         instrument::{InstrumentGuess, InstrumentKind::*},
-        NoteEvent,
+        import,
+        notes::{is_black_key, midi_to_hz, note_name_ascii},
+        Notation, NoteEvent,
     },
 };
 use std::sync::Arc;
@@ -26,6 +28,10 @@ pub struct Inspector {
     only: bool,
     echo: bool,
     volume: u8,
+    /// The note the keyboard plays from (its voice, volume and registers).
+    template: NoteEvent,
+    /// Lowest key shown on the keyboard.
+    low_key: i32,
 }
 impl Inspector {
     pub fn new(ed: &Editor, src: u8) -> Self {
@@ -41,6 +47,9 @@ impl Inspector {
             ..Default::default()
         });
         let adsr = [n.adsr1 & 15, (n.adsr1 >> 4) & 7, n.adsr2 >> 5, n.adsr2 & 31];
+        // Start the keyboard on the C at or below the instrument's usual notes.
+        let usual = ed.arr.notes.iter().filter(|m| m.srcn == src).map(|m| ed.analysis.note_number(m)).min().unwrap_or(60);
+        let low_key = (usual.div_euclid(12) * 12).clamp(12, 96);
         Self {
             src,
             end: sample.pcm.len() / 16,
@@ -50,10 +59,12 @@ impl Inspector {
             gain: 1.,
             reverse: false,
             adsr,
-            motion: n.automation,
+            motion: n.automation.clone(),
             only: selected.is_some(),
             volume: n.volume,
             echo: n.echo,
+            template: NoteEvent { srcn: src, keyed: true, ..n },
+            low_key,
         }
     }
     fn apply_pcm(&self, ed: &mut Editor) -> Result<(), String> {
@@ -111,7 +122,71 @@ impl Inspector {
         ins.lp = 0;
         ins.apply_pcm(ed)
     }
-    pub fn ui(&mut self, ctx: &egui::Context, ed: &mut Editor, action: &mut EditorAction) -> bool {
+    /// The note `key` (MIDI) with the envelope and volume being edited here.
+    fn key_note(&self, ed: &Editor, key: i32) -> Option<NoteEvent> {
+        let mut n = self.template.clone();
+        if !ed.analysis.is_percussive(&n) {
+            n.pitch = import::pitch_for_hz(midi_to_hz(key as f64), ed.analysis.base_hz(self.src))?;
+        }
+        let [a, d, s, r] = self.adsr;
+        n.adsr1 = 128 | d << 4 | a;
+        n.adsr2 = s << 5 | r;
+        let scale = self.volume as f32 / n.volume.max(1) as f32;
+        n.vol_l = (n.vol_l as f32 * scale).clamp(-128., 127.) as i8;
+        n.vol_r = (n.vol_r as f32 * scale).clamp(-128., 127.) as i8;
+        // Half a second, so the decay and release can be heard.
+        n.start = 0;
+        n.end = 16000;
+        Some(n)
+    }
+
+    /// Two octaves of piano keys; returns the key clicked.
+    fn keyboard(&self, ui: &mut egui::Ui, notation: Notation) -> Option<i32> {
+        let keys = 24;
+        let whites: Vec<i32> = (self.low_key..self.low_key + keys + 1).filter(|k| !is_black_key(*k)).collect();
+        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 86.), egui::Sense::click());
+        let p = ui.painter();
+        let w = r.width() / whites.len() as f32;
+        let mut rects = Vec::new();
+        for (i, k) in whites.iter().enumerate() {
+            let kr = egui::Rect::from_min_size(pos2(r.left() + i as f32 * w, r.top()), vec2(w - 1., r.height()));
+            rects.push((*k, kr, false));
+        }
+        for (i, k) in whites.iter().enumerate() {
+            if is_black_key(k + 1) && i + 1 < whites.len() {
+                let x = r.left() + (i + 1) as f32 * w - w * 0.3;
+                rects.push((k + 1, egui::Rect::from_min_size(pos2(x, r.top()), vec2(w * 0.6, r.height() * 0.6)), true));
+            }
+        }
+        let hover = resp.hover_pos();
+        let hit = |pos: egui::Pos2| rects.iter().rev().find(|(_, kr, _)| kr.contains(pos)).map(|x| x.0);
+        let under = hover.and_then(hit);
+        for (k, kr, black) in &rects {
+            let lit = under == Some(*k);
+            let fill = match (black, lit) {
+                (false, false) => egui::Color32::from_rgb(222, 224, 230),
+                (false, true) => ACCENT,
+                (true, false) => egui::Color32::from_rgb(28, 30, 38),
+                (true, true) => ACCENT,
+            };
+            p.rect_filled(*kr, 3., fill);
+            if !black && k % 12 == 0 {
+                p.text(
+                    pos2(kr.center().x, kr.bottom() - 4.),
+                    egui::Align2::CENTER_BOTTOM,
+                    note_name_ascii(*k, notation),
+                    egui::FontId::monospace(10.),
+                    BG,
+                );
+            }
+        }
+        if resp.clicked() {
+            return resp.interact_pointer_pos().and_then(hit);
+        }
+        None
+    }
+
+    pub fn ui(&mut self, ctx: &egui::Context, ed: &mut Editor, action: &mut EditorAction, notation: Notation) -> bool {
         let mut open = true;
         let mut done = false;
         egui::Window::new(format!("\u{f1de}  Instrumento · SRC {:02X}", self.src))
@@ -143,6 +218,46 @@ impl Inspector {
                         done = true;
                     }
                 });
+                ui.separator();
+                ui.heading("\u{f11c}  Tocar");
+                ui.horizontal_wrapped(|ui| {
+                    let has_part = ed.arr.notes.iter().any(|n| n.srcn == self.src);
+                    if ui
+                        .add_enabled(has_part, egui::Button::new(egui::RichText::new("\u{f04b}  Escuchar su parte").strong().color(BG)).fill(GREEN))
+                        .on_hover_text("Suena solo lo que toca este instrumento en la canción, desde el inicio de la vista del editor")
+                        .clicked()
+                    {
+                        if let Some(song) = ed.listen_only(self.src) {
+                            *action = EditorAction::Play(song, ed.view_start());
+                        }
+                    }
+                    if ui.button("\u{f1da}  Toda la edición").on_hover_text("Vuelve a escuchar todos los instrumentos").clicked() {
+                        let song = ed.listen();
+                        *action = EditorAction::Play(song, ed.view_start());
+                    }
+                    ui.separator();
+                    if ui.small_button("\u{f060}").on_hover_text("Una octava más grave").clicked() {
+                        self.low_key = (self.low_key - 12).max(12);
+                    }
+                    ui.label(egui::RichText::new(format!("{} – {}", note_name_ascii(self.low_key, notation), note_name_ascii(self.low_key + 24, notation))).monospace());
+                    if ui.small_button("\u{f061}").on_hover_text("Una octava más aguda").clicked() {
+                        self.low_key = (self.low_key + 12).min(96);
+                    }
+                });
+                if let Some(key) = self.keyboard(ui, notation) {
+                    match self.key_note(ed, key) {
+                        Some(n) => {
+                            ed.play_note(&n);
+                            ed.status = format!("SRC {:02X} · {}", self.src, note_name_ascii(key, notation));
+                        }
+                        None => ed.status = "Esa altura no cabe en el registro de tono del chip con esta muestra".into(),
+                    }
+                }
+                ui.label(
+                    egui::RichText::new("Pulsa las teclas para tocar el instrumento con la envolvente y el volumen de abajo, antes de aplicarlos.")
+                        .size(11.5)
+                        .color(MUTED),
+                );
                 ui.separator();
                 ui.label(format!("Forma de onda BRR   ·   {} muestras a 32 kHz", self.sample.pcm.len()));
                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.), egui::Sense::hover());
@@ -241,5 +356,45 @@ impl Inspector {
                 }
             });
         open && !done
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use spcdeck_engine::spc_core::demo::demo_spc;
+    use spcdeck_engine::spc_tools::{analyze, AnalysisOptions};
+    use spcdeck_engine::Song;
+
+    fn editor() -> Editor {
+        let song = Arc::new(Song { path: None, display_name: "demo".into(), spc: demo_spc() });
+        let a = Arc::new(analyze(&song.spc, &AnalysisOptions::default()));
+        Editor::new(song, a)
+    }
+
+    #[test]
+    fn hearing_one_part_keeps_the_arrangement() {
+        let mut ed = editor();
+        let src = ed.arr.notes.iter().find(|n| !ed.analysis.is_percussive(n)).unwrap().srcn;
+        let before = ed.arr.notes.clone();
+        let song = ed.listen_only(src).expect("the part has notes");
+        assert_eq!(ed.arr.notes, before);
+        assert!(ed.stale, "exports must rebuild the whole project");
+        assert!(ed.preview.as_ref().is_some_and(|p| Arc::ptr_eq(p, &song)));
+        assert!(ed.listen_only(0xEE).is_none());
+    }
+
+    #[test]
+    fn keyboard_plays_the_instrument_an_octave_apart() {
+        let ed = editor();
+        let src = ed.arr.notes.iter().find(|n| !ed.analysis.is_percussive(n)).unwrap().srcn;
+        let ins = Inspector::new(&ed, src);
+        assert_eq!(ins.low_key % 12, 0);
+        let a = ins.key_note(&ed, 60).unwrap();
+        let b = ins.key_note(&ed, 72).unwrap();
+        assert_eq!(a.srcn, src);
+        assert!((b.pitch as f64 / a.pitch as f64 - 2.0).abs() < 0.01, "{} {}", a.pitch, b.pitch);
+        assert_eq!(a.adsr1 & 0x80, 0x80, "the envelope being edited is used");
+        assert!(!spcdeck_engine::audition::render_note(&ed.base.spc, &a, a.pitch).iter().all(|s| *s == 0));
     }
 }

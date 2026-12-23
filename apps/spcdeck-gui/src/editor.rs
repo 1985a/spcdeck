@@ -158,8 +158,33 @@ impl Editor {
     /// Queue the sound of `n` as it is now (with the instruments of `base`).
     fn hear_note(&mut self, n: &NoteEvent) {
         if self.hear_notes {
-            self.pending_audition = Some(spcdeck_engine::audition::render_note(&self.base.spc, n, n.pitch));
+            self.play_note(n);
         }
+    }
+
+    /// Queue the sound of `n` whatever the "Oír notas" switch says (explicit requests).
+    pub(crate) fn play_note(&mut self, n: &NoteEvent) {
+        self.pending_audition = Some(spcdeck_engine::audition::render_note(&self.base.spc, n, n.pitch));
+    }
+
+    /// The arrangement with only the notes of sample `srcn`, to hear that part alone.
+    pub(crate) fn listen_only(&mut self, srcn: u8) -> Option<Arc<Song>> {
+        if !self.arr.notes.iter().any(|n| n.srcn == srcn) {
+            return None;
+        }
+        let all = self.arr.notes.clone();
+        self.arr.notes.retain(|n| n.srcn == srcn);
+        let (song, analysis) = self.render_project();
+        self.arr.notes = all;
+        self.preview = Some(song.clone());
+        self.last_analysis = Some(analysis);
+        // What was heard is not the whole project: exports rebuild it.
+        self.stale = true;
+        Some(song)
+    }
+
+    pub(crate) fn view_start(&self) -> u64 {
+        self.view_start as u64
     }
 
     fn hear_first_selected(&mut self) {
@@ -1017,7 +1042,7 @@ impl Editor {
             }
         });
         if let Some(mut panel) = self.inspector.take() {
-            if panel.ui(ui.ctx(), self, &mut action) {
+            if panel.ui(ui.ctx(), self, &mut action, notation) {
                 self.inspector = Some(panel);
             }
         }

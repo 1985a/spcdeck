@@ -1,4 +1,4 @@
-# SPC Deck 0.9.1
+# SPC Deck 0.9.2
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,12 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.2 · Tocar el instrumento desde su ventana
+
+- La ventana de cada **instrumento** (Estudio → Editor de notas → lista de instrumentos) tiene una sección **Tocar**.
+- **Escuchar su parte** hace sonar solo lo que toca ese instrumento en la canción, desde el inicio de la vista del editor. **Toda la edición** vuelve a todos los instrumentos.
+- Un **teclado de dos octavas**, con flechas para cambiar de octava, toca el instrumento a cualquier altura con la envolvente y el volumen que estés ajustando, antes de aplicarlos.
 
 ### 0.9.1 · Editor de notas: seguir la música y oír los instrumentos
 
