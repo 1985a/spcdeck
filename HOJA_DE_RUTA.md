@@ -2,11 +2,11 @@
 
 **Última revisión** · 22 de diciembre de 2026
 
-**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.8.0-1`. Ambos ejecutables del sistema indican `0.8.0` y `pacman -Qk spcdeck` encontró los 36 archivos.
+**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.8.1-1`. Ambos ejecutables del sistema indican `0.8.1` y `pacman -Qk spcdeck` encontró los 36 archivos.
 
-**Código y paquete** · **0.8.1-1**, temporizadores en el ciclo exacto de cada acceso y `ENVX` como en el chip. Se validó `dist/spcdeck-0.8.1-1-x86_64.pkg.tar.zst` (36 archivos, ambos ejecutables indican 0.8.1). Pendiente de instalar con `sudo pacman -U`; la versión instalada sigue siendo la 0.8.0-1.
+**Código** · Sigue numerado como 0.8.1, pero ya incluye el **DSP preciso a nivel de reloj** de la 1.0.0. Todavía no hay paquete con este cambio: el último paquete generado es `dist/spcdeck-0.8.1-1-x86_64.pkg.tar.zst`, el que está instalado.
 
-**Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye la primera ronda de compatibilidad: temporizadores en el ciclo exacto de cada acceso y `ENVX` como en el chip. Sigue la comparación con una referencia de DSP precisa. También quedan pruebas presenciales de Academia.
+**Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye temporizadores en el ciclo exacto de cada acceso y el DSP preciso a nivel de reloj. Su salida coincide muestra a muestra con el `SPC_DSP` de bsnes en las 271 pistas del corpus. Quedan Script700, rendimiento, migración, pruebas de actualización y pruebas presenciales de Academia.
 
 ## Por dónde retomar
 
@@ -15,7 +15,7 @@
 3. Consultar el [historial de versiones del README](README.md#historial-de-versiones) para identificar cuándo se incorporó cada función. Revisar en esta hoja las pruebas pendientes.
 4. El código está bajo control de versiones con git en la rama `main`. El primer commit corresponde a la 0.8.0 y lleva la etiqueta `v0.8.0`. `target/` y `dist/` quedan fuera del repositorio. Hacer un commit al cerrar cada tarea verificada.
 5. El 22 de diciembre de 2026 el usuario confirmó con la 0.8.0 instalada y su salida física que `ct-306.spc` ya no suena acelerado. Si vuelve a aparecer, anotar el porcentaje de **Salida medida** y los contadores de **Preferencias**.
-6. La comparación amplia con libgme ya se hizo con `scripts/corpus.py` (ver [Compatibilidad con libgme](#compatibilidad-con-libgme)). Hay una colección de 2812 SPC de 90 juegos en `/run/media/compadre/DATOS8T/DISCORECU/home/compadre/music/OST-Games/SNES`. El siguiente paso es una referencia con el `SPC_DSP` preciso de bsnes para las lecturas de registros del DSP y revisar las pistas con diferencias de contenido. Revisar los bucles de `dkc-05.spc` y `ct-306.spc` sin forzar repeticiones.
+6. La comparación amplia con libgme ya se hizo con `scripts/corpus.py` (ver [Compatibilidad con libgme](#compatibilidad-con-libgme)). Hay una colección de 2812 SPC de 90 juegos en `/run/media/compadre/DATOS8T/DISCORECU/home/compadre/music/OST-Games/SNES`. La referencia precisa (CPU de libgme con el `SPC_DSP` de bsnes) se compila con `scripts/referencia/preparar.sh` y se usa con `corpus.py --referencia`. Ver [DSP preciso](#dsp-preciso-a-nivel-de-reloj). Revisar los bucles de `dkc-05.spc` y `ct-306.spc` sin forzar repeticiones.
 
 ## Decisiones del usuario
 
@@ -108,7 +108,9 @@ Se verificaron el paquete con `pacman -Qp` y `pacman -U --print`, el lanzador y 
 **Objetivo**. Publicar una versión estable para el entorno Linux del usuario. El objetivo multiplataforma original queda condicionado a su decisión sobre Windows.
 
 - [x] Ampliar el corpus de comparación con libgme a 271 pistas de 90 juegos y ventanas hasta el segundo 58. Se corrigieron dos fallos de emulación. Detalle en [Compatibilidad con libgme](#compatibilidad-con-libgme).
-- [ ] Comparar las lecturas de registros del DSP con el `SPC_DSP` preciso de bsnes y revisar las pistas con diferencias de contenido: *NBA Jam* `njte-01`, *Side Pocket* `sidep-07`, *Earthworm Jim 2* `ewj2-01`. Quedan pendientes la afinación, los bucles falsos y el final de canción.
+- [x] Sustituir el DSP por uno preciso a nivel de reloj, traducido del `SPC_DSP` de snes_spc 0.9.0 que usa bsnes, sin perder funciones. Las 271 pistas del corpus coinciden muestra a muestra con la referencia. Detalle en [DSP preciso](#dsp-preciso-a-nivel-de-reloj).
+- [ ] Probar el DSP preciso en la salida física. Escuchar *Secret of Mana* `sd2-43`, *Jungle Book* `jbook-08` y *Boogerman* `boog-01`, y comprobar la mezcla, el solo y las interpolaciones en la interfaz gráfica.
+- [ ] Revisar la afinación, los bucles falsos y el final de canción.
 - [ ] Completar por etapas Script700. Quedan secciones de datos, inclusiones y extensiones. Definir los límites de lectura y ejecución, probar archivos conocidos y explicar las instrucciones incompatibles.
 - [ ] Evaluar la sincronización opcional de envolventes, el desensamblador SPC700 en Laboratorio y la edición interactiva en terminal. Hoy la terminal ofrece el subcomando `edit`.
 - [ ] Medir tiempo de análisis, memoria y respuesta de la interfaz con bibliotecas grandes. Revisar el rendimiento con reproducciones largas y búsquedas repetidas.
@@ -141,6 +143,22 @@ El 22 de diciembre de 2026 se compararon con libgme 0.6.6 271 pistas de la colec
 - El DSP rápido de libgme hace visibles los registros en otro punto de la muestra. Las lecturas de `ENVX` en *Air Strike Patrol* y *Jurassic Park* pueden variar en una unidad.
 
 El audio cambia respecto a la 0.8.0, porque los sucesos del temporizador llegan hasta 127 ciclos antes. Los WAV ya no coinciden byte a byte con los de versiones anteriores. La emulación pasó de 128 a 116 veces el tiempo real en *Secret of Mana*.
+
+### DSP preciso a nivel de reloj
+
+El DSP anterior calculaba cada muestra de golpe, al final de su periodo. El nuevo (`crates/spc-core/src/dsp.rs`) reparte el trabajo en los 32 relojes de cada muestra como el chip: lecturas de BRR, cambios de `ENVX`, `OUTX` y `ENDX`, lectura de `KON` y `KOFF`, y lectura y escritura del eco. Es una traducción a Rust del `SPC_DSP` de Shay Green (snes_spc 0.9.0, LGPL 2.1 o posterior), el que usa bsnes. El aviso de copyright está en la cabecera del archivo.
+
+- La CPU hace avanzar el DSP hasta el ciclo exacto de cada acceso a `$F3` y de cada escritura en RAM. Así el DSP ve cada cambio cuando lo vería el chip. Con el tempo cambiado, el reloj del DSP se escala igual que antes.
+- Se conservan todas las funciones: silenciar y solo (solo afectan a la mezcla, la voz sigue funcionando), ganancia por canal, las cuatro interpolaciones, las opciones para forzar la desactivación de partes del DSP, el cambio de tono, los sucesos de nota, `voice_info` y el modo rápido de análisis y búsqueda.
+- Con los valores por defecto la salida es la del chip. Las demás interpolaciones y opciones se aplican en el mismo punto del recorrido.
+
+**Verificación**. `scripts/referencia/preparar.sh` compila una referencia con la CPU de libgme 0.6.6 y el `SPC_DSP` de bsnes (commit `11fa5e7`). Lleva tres cambios para comparar sin artefactos de libgme. El DSP avanza también en cada escritura en RAM: libgme solo lo hace al tocar `$F3`, y así su DSP veía escrituras futuras, como el sample que *Jungle Book* lee de la RAM que cambia. Además, el búfer de eco se limpia con ceros y, con `EDL` a 0, se limpian 4 bytes. Resultado con `corpus.py --referencia`: **271 de 271 pistas idénticas muestra a muestra** en todas las ventanas.
+
+Frente a libgme normal, que usa el DSP rápido, las ventanas por debajo de 0,99 bajaron de 191 a 115 y las pistas con alguna ventana por debajo de 0,9 de 16 a 15. Lo que queda son diferencias de ese DSP rápido.
+
+**Rendimiento**. La emulación bajó de 116 a 78 veces el tiempo real en *Secret of Mana* `sd2-43`. El DSP ocupa tres cuartas partes del tiempo y la sincronización con la CPU un 1 %. Exportar esa pista de 4,5 minutos pasó de 6,7 a 10,2 s y el análisis (`spcdeck info`) de 4,0 a 6,1 s. La reproducción solo necesita una vez el tiempo real.
+
+**Pruebas**. Hay cinco pruebas nuevas en `spc-core`. Comprueban que cualquier reparto de relojes da la misma salida, el retardo de `KON`, el borrado de `ENDX`, que una voz silenciada sigue funcionando, y que el DSP avanza hasta el ciclo de cada acceso. Pasan 97 pruebas. Se exportó `sd2-43` con cada interpolación, velocidad, tempo, tono, silencio, solo y canales separados. El solo del canal 2 coincide con su pista separada.
 
 ## Casos que conviene conservar
 
@@ -193,7 +211,7 @@ pruebas=$(mktemp -d)
 )
 ```
 
-Para comparar con libgme, instalar NumPy y libgme en el entorno de pruebas y ejecutar `python3 scripts/comparar.py "$pruebas/demo.spc" --segundos 4`. Para una colección completa usar `python3 scripts/corpus.py CARPETA --por-carpeta 3 --segundos 60 --cada 10 -o "$pruebas/corpus.csv"`. Tarda menos de un minuto con 271 pistas. Repetir con copias de las pistas de referencia si están disponibles. Para la prueba larga de *Schala’s Theme* usar `python3 scripts/comparar.py "$pruebas/ct-306.spc" --segundos 146 --cada 10` tras copiar la pista en esa carpeta.
+Para comparar con libgme, instalar NumPy y libgme en el entorno de pruebas y ejecutar `python3 scripts/comparar.py "$pruebas/demo.spc" --segundos 4`. Para una colección completa usar `python3 scripts/corpus.py CARPETA --por-carpeta 3 --segundos 60 --cada 10 -o "$pruebas/corpus.csv"`. Tarda menos de un minuto con 271 pistas. Para la comparación exacta, compilar la referencia con `scripts/referencia/preparar.sh RUTA_LIBGME RUTA_BSNES` y añadir `--referencia target/referencia/spcref`. Todas las pistas deben quedar idénticas muestra a muestra. Repetir con copias de las pistas de referencia si están disponibles. Para la prueba larga de *Schala’s Theme* usar `python3 scripts/comparar.py "$pruebas/ct-306.spc" --segundos 146 --cada 10` tras copiar la pista en esa carpeta.
 
 1. Revisar la versión de `Cargo.toml`, las entradas locales de `Cargo.lock`, `pkgver`, `pkgrel`, la guía instalada por el PKGBUILD y el README.
 2. Añadir al principio del [historial del README](README.md#historial-de-versiones) una entrada por versión con las funciones y correcciones implementadas y un enlace a su guía si existe. Conservar las entradas anteriores. Registrar aquí las pruebas realizadas y las pendientes.
@@ -214,3 +232,4 @@ Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar
 | 2026-12-22 | 0.8.0-1 | Actualización confirmada con pacman y ambos ejecutables. Los 36 archivos están presentes. | Retomar la 1.0.0 por la prueba de audio en vivo con `ct-306.spc`. |
 | 2026-12-22 | 1.0.0 en desarrollo | El usuario confirmó que `ct-306.spc` ya no suena acelerado. Repositorio git creado. Corregida la configuración ALSA de pruebas en equipos con tarjeta. Corpus libgme de 271 pistas, temporizadores en el ciclo del acceso y `ENVX` como en el chip. 92 pruebas superadas. Sin paquete nuevo. | Referencia con el `SPC_DSP` de bsnes y revisar las pistas con diferencias de contenido. |
 | 2026-12-22 | 0.8.1-1 | Paquete generado con makepkg: pruebas superadas, 36 archivos, ejecutables en 0.8.1. | Instalar con pacman y comprobar *Secret of Mana* `sd2-43` en la salida física. |
+| 2026-12-22 | 0.8.1-1 instalada · 1.0.0 en desarrollo | Instalación de la 0.8.1-1 comprobada con pacman y ambos ejecutables. DSP preciso a nivel de reloj, idéntico muestra a muestra a la referencia con el `SPC_DSP` de bsnes en 271 pistas. 97 pruebas superadas. Sin paquete nuevo. | Probar el DSP preciso en la salida física. Seguir con Script700 y el rendimiento con bibliotecas grandes. |

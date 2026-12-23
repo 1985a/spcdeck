@@ -7,6 +7,11 @@ de dos segundos repartidas por la canción, no solo la introducción.
 
 Escribe un CSV con una fila por ventana y muestra un resumen con las pistas cuya
 peor ventana queda por debajo del umbral.
+
+Con --referencia PROGRAMA se compara con otro emulador en lugar de libgme. El
+programa recibe la ruta del SPC y los segundos, y escribe en la salida estándar
+PCM estéreo de 16 bits a 32 kHz, sin retardo inicial. Así se comprueba que la
+salida coincide muestra a muestra con el SPC_DSP preciso de snes_spc.
 """
 import argparse
 import csv
@@ -44,14 +49,18 @@ def level_db(x):
     return 20 * np.log10(rms / 32768) if rms > 0 else float("-inf")
 
 
+def render(program, path, seconds):
+    raw = subprocess.run([str(program), str(path), str(seconds)], capture_output=True,
+                         check=True, timeout=120).stdout
+    return np.frombuffer(raw, dtype="<i2").astype(float).reshape(-1, 2)
+
+
 def check(job):
-    path, seconds, starts = job
+    path, seconds, starts, other = job
     rows = []
     try:
-        raw = subprocess.run([str(PCM), str(path), str(seconds)], capture_output=True,
-                             check=True, timeout=120).stdout
-        ours = np.frombuffer(raw, dtype="<i2").astype(float).reshape(-1, 2)
-        ref = reference(path, seconds)
+        ours = render(PCM, path, seconds)
+        ref = render(other, path, seconds) if other else reference(path, seconds)
     except Exception as error:  # una pista ilegible no detiene el corpus
         message = getattr(error, "stderr", b"") or str(error)
         if isinstance(message, bytes):
@@ -62,6 +71,9 @@ def check(job):
         a, b = ours[span], ref[span]
         la, lb = level_db(a), level_db(b)
         row = dict(pista=str(path), inicio=start, nivel_propio=f"{la:.1f}", nivel_gme=f"{lb:.1f}")
+        if len(a) == len(b):
+            diff = np.abs(a - b)
+            row.update(identicas=f"{(diff.max(axis=1) == 0).mean():.6f}", dif_max=int(diff.max()))
         if la < -80 and lb < -80:
             row.update(estado="silencio")
         elif la < -80 or lb < -80:
@@ -83,6 +95,7 @@ def main():
     parser.add_argument("--umbral", type=float, default=0.99)
     parser.add_argument("--hilos", type=int, default=None)
     parser.add_argument("-o", "--salida", type=Path, default=Path("corpus.csv"))
+    parser.add_argument("--referencia", type=Path, help="Programa de referencia en lugar de libgme")
     args = parser.parse_args()
 
     if not PCM.exists():
@@ -94,12 +107,12 @@ def main():
     print(f"{len(tracks)} pistas, ventanas en {starts} s", file=sys.stderr)
 
     fields = ["pista", "inicio", "estado", "correlacion", "desfase", "rms",
-              "nivel_propio", "nivel_gme", "dif_db", "detalle"]
+              "nivel_propio", "nivel_gme", "dif_db", "identicas", "dif_max", "detalle"]
     worst = {}
     with open(args.salida, "w", newline="") as out, ProcessPoolExecutor(args.hilos) as pool:
         writer = csv.DictWriter(out, fields)
         writer.writeheader()
-        for done, rows in enumerate(pool.map(check, [(t, args.segundos, starts) for t in tracks]), 1):
+        for done, rows in enumerate(pool.map(check, [(t, args.segundos, starts, args.referencia) for t in tracks]), 1):
             writer.writerows(rows)
             for row in rows:
                 key = row["pista"]
@@ -110,6 +123,8 @@ def main():
             if done % 25 == 0:
                 print(f"{done}/{len(tracks)}", file=sys.stderr)
 
+    exact = sum(1 for v in worst.values() if v[1].get("dif_max") == 0 and v[1]["estado"] == "ok")
+    print(f"Pistas cuya peor ventana es idéntica muestra a muestra: {exact}", file=sys.stderr)
     bad = sorted((v for v in worst.values() if v[0] < args.umbral), key=lambda v: v[0])
     scores = np.array([v[0] for v in worst.values() if v[0] >= 0])
     print(f"\nPistas: {len(worst)}   peor ventana ≥ {args.umbral}: {len(worst) - len(bad)}")

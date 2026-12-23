@@ -353,6 +353,8 @@ cargo test --locked --workspace
 python3 scripts/comparar.py cancion.spc --segundos 4
 ```
 
+Para comprobar el DSP muestra a muestra hay una referencia con la CPU de libgme y el `SPC_DSP` preciso de bsnes. Se compila con `scripts/referencia/preparar.sh RUTA_LIBGME RUTA_BSNES` y se usa con `python3 scripts/corpus.py CARPETA --referencia target/referencia/spcref`. En 271 pistas de 90 juegos la salida es idéntica.
+
 La comparación independiente necesita Python 3, NumPy y libgme. Mide la correlación del PCM estéreo sin procesar a 32 kHz, busca un desfase de hasta 64 muestras y muestra el error RMS. La opción `--minimo` devuelve un código de error si cae la correlación. El ejemplo `oracle_compare.rs` conserva la interfaz para pruebas con un oráculo externo de CPU.
 
 En cinco pistas locales, la correlación durante los primeros cuatro segundos varió entre 0,924 y 0,998. En la demostración fue 0,999999 con cuatro muestras de desfase. La correlación mide la similitud de la forma de onda y puede ser alta aunque los niveles difieran.
@@ -365,4 +367,4 @@ En cinco pistas locales, la correlación durante los primeros cuatro segundos va
 
 ## Licencia
 
-GPL-3.0 o posterior (ver `LICENSE`). La tabla gaussiana es el contenido de la ROM del hardware. La fuente Font Awesome Free 5.2.0 de Fonticons se distribuye bajo SIL OFL 1.1. Consulta [la licencia de la fuente](apps/spcdeck-gui/assets/FONT-LICENSE.txt).
+GPL-3.0 o posterior (ver `LICENSE`). El DSP (`crates/spc-core/src/dsp.rs`) es una traducción del `SPC_DSP` de snes_spc 0.9.0, © 2007 Shay Green, publicado bajo LGPL 2.1 o posterior. Esa licencia permite incluirlo en un programa GPL-3.0 y el archivo conserva el aviso de copyright. La tabla gaussiana es el contenido de la ROM del hardware. La fuente Font Awesome Free 5.2.0 de Fonticons se distribuye bajo SIL OFL 1.1. Consulta [la licencia de la fuente](apps/spcdeck-gui/assets/FONT-LICENSE.txt).
