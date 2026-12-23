@@ -1,5 +1,6 @@
 //! Offline export: WAV (whole mix or one file per channel), MIDI, and the BRR samples.
 
+use spcdeck_i18n::{tr, trf};
 use crate::player::{LoopMode, PlaybackSettings, Player, Song};
 use spc_core::brr::decode_sample;
 use spc_core::{Apu, SAMPLE_RATE};
@@ -48,12 +49,12 @@ pub fn compressed(path: &Path, song: &Arc<Song>, analysis: Arc<Analysis>, settin
     use std::io::{Error, Write};
     use std::process::{Command, Stdio};
     if !(8000..=192000).contains(&rate) {
-        return Err(Error::other("Frecuencia fuera del rango de exportación"));
+        return Err(Error::other(tr("Frecuencia fuera del rango de exportación")));
     }
     let codec = match path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
         "flac" => "flac",
         "ogg" => "libvorbis",
-        _ => return Err(Error::other("Formato de audio desconocido")),
+        _ => return Err(Error::other(tr("Formato de audio desconocido"))),
     };
     let mut cmd = Command::new("ffmpeg");
     cmd.args(["-loglevel", "error", "-nostdin", "-n", "-f", "s16le", "-ar", &rate.to_string(), "-ac", "2", "-i", "pipe:0", "-c:a", codec]);
@@ -61,7 +62,7 @@ pub fn compressed(path: &Path, song: &Arc<Song>, analysis: Arc<Analysis>, settin
         cmd.args(["-q:a", "7"]);
     }
     let mut child =
-        cmd.arg(std::path::absolute(path)?).stdin(Stdio::piped()).spawn().map_err(|e| Error::other(format!("Se necesita FFmpeg: {e}")))?;
+        cmd.arg(std::path::absolute(path)?).stdin(Stdio::piped()).spawn().map_err(|e| Error::other(trf!("Se necesita FFmpeg: {e}", e)))?;
     let mut input = child.stdin.take().unwrap();
     let mut cfg = settings.clone();
     if cfg.loop_mode == LoopMode::Infinite {
@@ -88,7 +89,7 @@ pub fn compressed(path: &Path, song: &Arc<Song>, analysis: Arc<Analysis>, settin
     }
     drop(input);
     if !child.wait()?.success() {
-        return Err(Error::other("FFmpeg no guardó el archivo. Comprueba que el destino esté libre y el códec disponible."));
+        return Err(Error::other(tr("FFmpeg no guardó el archivo. Comprueba que el destino esté libre y el códec disponible.")));
     }
     result
 }

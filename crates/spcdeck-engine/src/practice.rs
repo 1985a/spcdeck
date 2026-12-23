@@ -9,6 +9,7 @@
 //! Positions are in song samples (32 kHz) as reported by the player; a practice
 //! tempo below 100 % slows the song, so windows are scaled by it.
 
+use spcdeck_i18n::{tk, tr};
 use spc_tools::Analysis;
 use std::collections::{BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -24,11 +25,16 @@ pub enum PracticeMode {
 }
 
 impl PracticeMode {
+    /// Name in the language in use.
     pub fn name(self) -> &'static str {
+        tr(self.key())
+    }
+    /// Spanish name, stable across languages (stored in the practice history).
+    pub fn key(self) -> &'static str {
         match self {
-            PracticeMode::Off => "Apagada",
-            PracticeMode::Wait => "Esperar notas",
-            PracticeMode::Rhythm => "Ritmo",
+            PracticeMode::Off => tk("Apagada"),
+            PracticeMode::Wait => tk("Esperar notas"),
+            PracticeMode::Rhythm => tk("Ritmo"),
         }
     }
     pub fn next(self) -> Self {

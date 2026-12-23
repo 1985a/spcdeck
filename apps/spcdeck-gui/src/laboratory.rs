@@ -1,4 +1,5 @@
 //! SPC700 memory inspector. PC is an address inside the same 64 KiB of RAM.
+use spcdeck_i18n::{tr, trf};
 use crate::{app::DeckApp, theme::*, widgets::chip};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, RichText, Sense};
 use spcdeck_engine::{Engine, VisState};
@@ -39,22 +40,22 @@ impl MemoryView {
     }
     fn controls(&mut self, ui: &mut egui::Ui, pc: u16, accent: Color32) {
         ui.horizontal_wrapped(|ui| {
-            if chip(ui, !self.registers, "\u{f1c0}  RAM del SPC", accent) {
+            if chip(ui, !self.registers, tr("\u{f1c0}  RAM del SPC"), accent) {
                 self.registers = false;
             }
-            if chip(ui, self.registers, "\u{f2db}  Registros", accent) {
+            if chip(ui, self.registers, tr("\u{f2db}  Registros"), accent) {
                 self.registers = true;
             }
             ui.separator();
-            if ui.button("\u{f05b}  Ir a PC").on_hover_text("Saltar a la dirección actual del contador de programa del SPC700").clicked() {
+            if ui.button(tr("\u{f05b}  Ir a PC")).on_hover_text(tr("Saltar a la dirección actual del contador de programa del SPC700")).clicked() {
                 self.jump_pc(pc);
             }
             let label =
-                self.bookmark.map_or_else(|| "\u{f060}  Volver a RAM".to_owned(), |old| format!("\u{f060}  Volver a RAM · 0x{:04X}", old.selected));
+                self.bookmark.map_or_else(|| tr("\u{f060}  Volver a RAM").to_owned(), |old| trf!("\u{f060}  Volver a RAM · 0x{}", format!("{:04X}", old.selected)));
             let enabled = self.bookmark.is_some();
             let back =
                 egui::Button::new(RichText::new(label).strong().color(if enabled { BG } else { MUTED })).fill(if enabled { GREEN } else { CARD });
-            if ui.add_enabled(enabled, back).on_hover_text("Recuperar la dirección y el desplazamiento anteriores al primer salto a PC").clicked() {
+            if ui.add_enabled(enabled, back).on_hover_text(tr("Recuperar la dirección y el desplazamiento anteriores al primer salto a PC")).clicked() {
                 self.back();
             }
         });
@@ -62,28 +63,28 @@ impl MemoryView {
 
     fn ram(&mut self, ui: &mut egui::Ui, engine: &Engine, pc: u16, accent: Color32) {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Dirección hex.").color(MUTED));
+            ui.label(RichText::new(tr("Dirección hex.")).color(MUTED));
             let mut address = self.position.selected;
             if ui
                 .add(egui::DragValue::new(&mut address).hexadecimal(4, false, true).speed(16))
-                .on_hover_text("Escribe una dirección de 0000 a FFFF")
+                .on_hover_text(tr("Escribe una dirección de 0000 a FFFF"))
                 .changed()
             {
                 self.go(address);
             }
-            if ui.button("\u{f015}  Inicio").on_hover_text("Primera dirección de RAM · 0000").clicked() {
+            if ui.button(tr("\u{f015}  Inicio")).on_hover_text(tr("Primera dirección de RAM · 0000")).clicked() {
                 self.go(0);
             }
-            if ui.button("\u{f077}").on_hover_text("Retroceder 256 bytes").clicked() {
+            if ui.button("\u{f077}").on_hover_text(tr("Retroceder 256 bytes")).clicked() {
                 self.go(address.saturating_sub(256));
             }
-            if ui.button("\u{f078}").on_hover_text("Avanzar 256 bytes").clicked() {
+            if ui.button("\u{f078}").on_hover_text(tr("Avanzar 256 bytes")).clicked() {
                 self.go(address.saturating_add(256));
             }
             ui.separator();
             ui.label(RichText::new(format!("PC  0x{pc:04X}")).monospace().color(YELLOW))
-                .on_hover_text("Contador de programa en vivo. El salto fija una dirección, sin seguir los cambios de PC.");
-            ui.weak("64 KiB");
+                .on_hover_text(tr("Contador de programa en vivo. El salto fija una dirección, sin seguir los cambios de PC."));
+            ui.weak(tr("64 KiB"));
         });
         ui.add_space(4.);
         let width = (ui.available_width() - 18.).max(384.);
@@ -116,7 +117,7 @@ impl MemoryView {
                     // Release the player lock before painting the visible rows.
                     let from = rows.start * 16;
                     let Some(bytes) = engine.with_player(|p| p.apu().ram[from..rows.end * 16].to_vec()) else {
-                        ui.weak("Abre una pista para ver su RAM.");
+                        ui.weak(tr("Abre una pista para ver su RAM."));
                         return;
                     };
                     for (row, data) in rows.zip(bytes.as_chunks::<16>().0) {
@@ -146,7 +147,7 @@ impl MemoryView {
                                 if resp.clicked() {
                                     self.position.selected = index;
                                 }
-                                resp.clone().on_hover_text(format!("0x{index:04X}    {b:02X} hex    {b} dec    {b:08b} bin"));
+                                resp.clone().on_hover_text(trf!("0x{index}    {b} hex    {b2} dec    {b3} bin", index = format!("{:04X}", index), b = format!("{:02X}", b), b2 = b, b3 = format!("{:08b}", b)));
                             }
                             let selected = index == self.position.selected;
                             let color = if selected || index == pc || hover {

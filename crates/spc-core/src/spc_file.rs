@@ -1,5 +1,6 @@
 //! SPC snapshot files: header, ID666 tags (text and binary) and the xid6 extension.
 
+use spcdeck_i18n::{tr, trf};
 use std::fmt;
 
 pub const SPC_SIGNATURE: &[u8] = b"SNES-SPC700 Sound File Data";
@@ -17,8 +18,8 @@ pub enum SpcError {
 impl fmt::Display for SpcError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SpcError::TooShort(n) => write!(f, "archivo SPC demasiado corto ({n} bytes)"),
-            SpcError::BadSignature => write!(f, "no es un archivo SPC (firma incorrecta)"),
+            SpcError::TooShort(n) => write!(f, "{}", trf!("archivo SPC demasiado corto ({n} bytes)", n)),
+            SpcError::BadSignature => write!(f, "{}", tr("no es un archivo SPC (firma incorrecta)")),
         }
     }
 }

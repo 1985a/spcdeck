@@ -1,5 +1,6 @@
 //! ID666 / xid6 tag editor window.
 
+use spcdeck_i18n::{tr, trf};
 use crate::theme::*;
 use eframe::egui::{self, RichText};
 use spcdeck_engine::spc_core::spc_file::XID6_TICKS_PER_SECOND;
@@ -90,7 +91,7 @@ impl TagForm {
             if s.is_empty() {
                 return Ok(None);
             }
-            s.parse().map(Some).map_err(|_| format!("«{s}» no es un número válido para {what}"))
+            s.parse().map(Some).map_err(|_| trf!("«{s}» no es un número válido para {what}", s, what))
         }
         let ticks = |s: &str, what: &str| -> Result<Option<u32>, String> {
             Ok(parse::<f64>(s, what)?.map(|v| (v.max(0.0) * XID6_TICKS_PER_SECOND as f64).round() as u32))
@@ -102,18 +103,18 @@ impl TagForm {
         t.dumper = self.dumper.trim().into();
         t.comments = self.comments.trim().into();
         t.date = self.date.trim().into();
-        t.play_seconds = parse(&self.seconds, "la duración")?;
-        t.fade_ms = parse(&self.fade_ms, "el fundido")?;
+        t.play_seconds = parse(&self.seconds, tr("la duración"))?;
+        t.fade_ms = parse(&self.fade_ms, tr("el fundido"))?;
         t.official_title = self.official_title.trim().into();
         t.publisher = self.publisher.trim().into();
-        t.copyright_year = parse(&self.year, "el año")?;
-        t.ost_disc = parse(&self.disc, "el disco")?;
-        t.ost_track = parse(&self.track, "la pista")?;
-        t.intro_ticks = ticks(&self.intro, "la intro")?;
-        t.loop_ticks = ticks(&self.loop_len, "el bucle")?;
-        t.loop_count = parse(&self.loop_count, "las vueltas")?;
+        t.copyright_year = parse(&self.year, tr("el año"))?;
+        t.ost_disc = parse(&self.disc, tr("el disco"))?;
+        t.ost_track = parse(&self.track, tr("la pista"))?;
+        t.intro_ticks = ticks(&self.intro, tr("la intro"))?;
+        t.loop_ticks = ticks(&self.loop_len, tr("el bucle"))?;
+        t.loop_count = parse(&self.loop_count, tr("las vueltas"))?;
         if t.intro_ticks.is_some() != t.loop_ticks.is_some() {
-            return Err("Para usar intro y bucle hay que llenar los dos".into());
+            return Err(tr("Para usar intro y bucle hay que llenar los dos").into());
         }
         Ok(t)
     }
@@ -122,7 +123,7 @@ impl TagForm {
     pub fn show(&mut self, ctx: &egui::Context, analysis: Option<&Analysis>, can_overwrite: bool, file_label: &str) -> TagAction {
         let mut action = TagAction::None;
         let mut open = true;
-        egui::Window::new("\u{f02b}  Editar etiquetas ID666")
+        egui::Window::new(tr("\u{f02b}  Editar etiquetas ID666"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -137,48 +138,48 @@ impl TagForm {
                     ui.end_row();
                 };
                 egui::Grid::new("tags_main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-                    field(ui, "Título", &mut self.title, "");
-                    field(ui, "Juego", &mut self.game, "");
-                    field(ui, "Artista", &mut self.artist, "compositor");
-                    field(ui, "Dump", &mut self.dumper, "quién lo extrajo");
-                    field(ui, "Comentario", &mut self.comments, "");
-                    field(ui, "Fecha", &mut self.date, "MM/DD/AAAA");
+                    field(ui, tr("Título"), &mut self.title, "");
+                    field(ui, tr("Juego"), &mut self.game, "");
+                    field(ui, tr("Artista"), &mut self.artist, tr("compositor"));
+                    field(ui, tr("Dump"), &mut self.dumper, tr("quién lo extrajo"));
+                    field(ui, tr("Comentario"), &mut self.comments, "");
+                    field(ui, tr("Fecha"), &mut self.date, tr("MM/DD/AAAA"));
                 });
                 ui.add_space(6.0);
-                ui.label(RichText::new("Duración").strong());
+                ui.label(RichText::new(tr("Duración")).strong());
                 egui::Grid::new("tags_len").num_columns(4).spacing([12.0, 6.0]).show(ui, |ui| {
-                    ui.label("Segundos");
+                    ui.label(tr("Segundos"));
                     ui.add(egui::TextEdit::singleline(&mut self.seconds).desired_width(80.0));
-                    ui.label("Fundido (ms)");
+                    ui.label(tr("Fundido (ms)"));
                     ui.add(egui::TextEdit::singleline(&mut self.fade_ms).desired_width(80.0));
                     ui.end_row();
-                    ui.label("Intro (s)");
+                    ui.label(tr("Intro (s)"));
                     ui.add(egui::TextEdit::singleline(&mut self.intro).desired_width(80.0));
-                    ui.label("Bucle (s)");
+                    ui.label(tr("Bucle (s)"));
                     ui.add(egui::TextEdit::singleline(&mut self.loop_len).desired_width(80.0));
                     ui.end_row();
-                    ui.label("Vueltas");
+                    ui.label(tr("Vueltas"));
                     ui.add(egui::TextEdit::singleline(&mut self.loop_count).desired_width(80.0));
                     ui.end_row();
                 });
                 if let Some(a) = analysis {
                     if (a.song_loop.is_some() || a.end.is_some())
                         && ui
-                            .button("Usar el bucle detectado")
-                            .on_hover_text("Intro y bucle medidos por el análisis; duración = intro + 2 vueltas")
+                            .button(tr("Usar el bucle detectado"))
+                            .on_hover_text(tr("Intro y bucle medidos por el análisis; duración = intro + 2 vueltas"))
                             .clicked()
                     {
                         self.use_detected_loop(a);
                     }
                 }
                 ui.add_space(6.0);
-                egui::CollapsingHeader::new("Más (xid6)").show(ui, |ui| {
+                egui::CollapsingHeader::new(tr("Más (xid6)")).show(ui, |ui| {
                     egui::Grid::new("tags_more").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-                        field(ui, "Título OST", &mut self.official_title, "");
-                        field(ui, "Editora", &mut self.publisher, "");
-                        field(ui, "Año ©", &mut self.year, "");
-                        field(ui, "Disco OST", &mut self.disc, "");
-                        field(ui, "Pista OST", &mut self.track, "");
+                        field(ui, tr("Título OST"), &mut self.official_title, "");
+                        field(ui, tr("Editora"), &mut self.publisher, "");
+                        field(ui, tr("Año ©"), &mut self.year, "");
+                        field(ui, tr("Disco OST"), &mut self.disc, "");
+                        field(ui, tr("Pista OST"), &mut self.track, "");
                     });
                 });
                 if let Some(e) = &self.error {
@@ -186,19 +187,19 @@ impl TagForm {
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    let save = egui::Button::new(RichText::new("\u{f0c7}  Guardar").strong().color(BG)).fill(ACCENT);
+                    let save = egui::Button::new(RichText::new(tr("\u{f0c7}  Guardar")).strong().color(BG)).fill(ACCENT);
                     if ui
                         .add_enabled(can_overwrite, save)
-                        .on_disabled_hover_text("Usa «Guardar como» para sacar una copia del archivo comprimido")
-                        .on_hover_text("Sobrescribe el archivo (la música no se toca)")
+                        .on_disabled_hover_text(tr("Usa «Guardar como» para sacar una copia del archivo comprimido"))
+                        .on_hover_text(tr("Sobrescribe el archivo (la música no se toca)"))
                         .clicked()
                     {
                         action = TagAction::Save;
                     }
-                    if ui.button("\u{f56e}  Guardar como…").clicked() {
+                    if ui.button(tr("\u{f56e}  Guardar como…")).clicked() {
                         action = TagAction::SaveAs;
                     }
-                    if ui.button("\u{f00d}  Cancelar").clicked() {
+                    if ui.button(tr("\u{f00d}  Cancelar")).clicked() {
                         action = TagAction::Cancel;
                     }
                 });

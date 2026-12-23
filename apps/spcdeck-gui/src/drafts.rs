@@ -1,5 +1,6 @@
 //! Per-window recovery. A separate lock survives atomic replacement of the project file.
 //! The OS releases it on a crash, so stale PID checks and timeouts are unnecessary.
+use spcdeck_i18n::tr;
 use serde::Deserialize;
 use std::{
     fs::{self, File},
@@ -37,28 +38,28 @@ impl Drop for Draft {
 }
 impl Draft {
     pub fn new() -> Result<Self, String> {
-        let dir = directory().ok_or("Carpeta de recuperación no disponible")?;
+        let dir = directory().ok_or(tr("Carpeta de recuperación no disponible"))?;
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         let path = dir.join(format!("autoguardado-{}-{stamp}.spcdeck", std::process::id()));
         if path.try_exists().map_err(|e| e.to_string())? {
-            return Err("Ya existe este borrador".into());
+            return Err(tr("Ya existe este borrador").into());
         }
         Self::lock(path)
     }
     fn lock(path: PathBuf) -> Result<Self, String> {
         let lock =
             File::options().create(true).truncate(false).read(true).write(true).open(path.with_extension("lock")).map_err(|e| e.to_string())?;
-        lock.try_lock().map_err(|_| "El borrador está en uso en otra ventana")?;
+        lock.try_lock().map_err(|_| tr("El borrador está en uso en otra ventana"))?;
         Ok(Self { path, _lock: lock })
     }
     pub fn recover(path: &Path) -> Result<Self, String> {
         if !is_draft(path) {
-            return Err("Ruta de recuperación no válida".into());
+            return Err(tr("Ruta de recuperación no válida").into());
         }
         let draft = Self::lock(path.into())?;
         if !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
-            return Err("El borrador ya no está disponible".into());
+            return Err(tr("El borrador ya no está disponible").into());
         }
         Ok(draft)
     }
@@ -95,7 +96,7 @@ pub fn available() -> Vec<Candidate> {
         let title = prefix
             .split_once("\"name\":")
             .and_then(|(_, tail)| String::deserialize(&mut serde_json::Deserializer::from_str(tail)).ok())
-            .unwrap_or_else(|| "Proyecto recuperable".into());
+            .unwrap_or_else(|| tr("Proyecto recuperable").into());
         let modified = entry.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH);
         let d = time::OffsetDateTime::from(modified);
         let date = format!("{}  {:02}:{:02}:{:02} UTC", d.date(), d.hour(), d.minute(), d.second());

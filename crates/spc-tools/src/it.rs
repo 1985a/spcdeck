@@ -7,6 +7,7 @@
 //! beat spans a whole number of rows. Notes off the row grid use the note-delay
 //! command (SDx), which gives 1/6-row precision.
 
+use spcdeck_i18n::tr;
 use crate::analysis::{Analysis, NoteEvent};
 use spc_core::brr::DecodedSample;
 use spc_core::{Tags, SAMPLE_RATE};
@@ -386,16 +387,16 @@ pub fn export_it(a: &Analysis, decoded: &BTreeMap<u8, DecodedSample>, tags: &Tag
 
     // Message with the song's details.
     let mut message = String::new();
-    for (k, v) in [("Juego", &tags.game), ("Titulo", &tags.title), ("Compositor", &tags.artist), ("Dump", &tags.dumper)] {
+    for (k, v) in [(tr("Juego"), &tags.game), (tr("Titulo"), &tags.title), (tr("Compositor"), &tags.artist), (tr("Dump"), &tags.dumper)] {
         if !v.is_empty() {
             message.push_str(&format!("{k}: {v}\r"));
         }
     }
-    message.push_str("Exportado con SPC Deck desde un SPC de SNES.\r");
+    message.push_str(tr("Exportado con SPC Deck desde un SPC de SNES.\r"));
     if lp.is_some() {
-        message.push_str("La cancion vuelve a su bucle al final (como en la consola).\r");
+        message.push_str(tr("La cancion vuelve a su bucle al final (como en la consola).\r"));
     }
-    message.push_str("Envolventes rehechas desde ADSR/GAIN; eco y efectos de tono no se exportan.");
+    message.push_str(tr("Envolventes rehechas desde ADSR/GAIN; eco y efectos de tono no se exportan."));
     let mut msg = ascii(&message, message.chars().count());
     msg.push(0);
 

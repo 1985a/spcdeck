@@ -1,5 +1,6 @@
 //! Drawing of the terminal interface.
 
+use spcdeck_i18n::{tr, trf};
 use super::learn;
 use super::{App, ExportDialog, Overlay, View, CH_COLORS};
 use ratatui::buffer::Buffer;
@@ -75,15 +76,15 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         None => ("—".into(), String::new()),
     };
     let bpm = e.analysis.as_ref().and_then(|a| a.bpm).map(|b| format!(" · ♩ {b:.0}")).unwrap_or_default();
-    let audio = if e.has_audio() { format!("{} Hz", e.output_rate) } else { "sin audio".into() };
+    let audio = if e.has_audio() { trf!("{} Hz", e.output_rate) } else { tr("sin audio").into() };
     let left = vec![
-        Span::styled(" SPC Deck ", Style::new().bg(ACCENT).fg(BG).add_modifier(Modifier::BOLD)),
+        Span::styled(tr(" SPC Deck "), Style::new().bg(ACCENT).fg(BG).add_modifier(Modifier::BOLD)),
         Span::styled(" │ ", Style::new().fg(FAINT)),
         Span::styled(title, Style::new().fg(FG).add_modifier(Modifier::BOLD)),
         Span::styled(if game.is_empty() { String::new() } else { format!("  {game}") }, Style::new().fg(DIM)),
     ];
     let right = Line::from(vec![
-        Span::styled(format!("32 kHz→{audio} · "), Style::new().fg(DIM)),
+        Span::styled(trf!("32 kHz→{audio} · ", audio), Style::new().fg(DIM)),
         Span::styled(e.settings.interpolation.name(), Style::new().fg(ACCENT)),
         Span::styled(format!("{bpm} "), Style::new().fg(DIM)),
     ])
@@ -94,9 +95,9 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
 
 fn loop_label(mode: LoopMode) -> String {
     match mode {
-        LoopMode::Count(n) => format!("bucle ×{n}"),
-        LoopMode::Infinite => "bucle ∞".into(),
-        LoopMode::Tags => "duración ID666".into(),
+        LoopMode::Count(n) => trf!("bucle ×{n}", n),
+        LoopMode::Infinite => tr("bucle ∞").into(),
+        LoopMode::Tags => tr("duración ID666").into(),
     }
 }
 
@@ -130,9 +131,9 @@ fn draw_transport(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
     let lp = loop_label(e.settings.loop_mode);
     l1.push(Span::styled(lp, Style::new().fg(YELLOW)));
     if let Some(l) = e.analysis.as_ref().and_then(|a| a.song_loop) {
-        l1.push(Span::styled(format!(" (intro {} + {})", format_time(l.start), format_time(l.length)), Style::new().fg(DIM)));
+        l1.push(Span::styled(trf!(" (intro {} + {})", format_time(l.start), format_time(l.length)), Style::new().fg(DIM)));
     } else if e.analyzing {
-        l1.push(Span::styled(" (analizando…)", Style::new().fg(DIM)));
+        l1.push(Span::styled(tr(" (analizando…)"), Style::new().fg(DIM)));
     }
     let ab = match e.settings.ab {
         Some((a, b)) if b == u64::MAX => format!("   A–B: {} → ?", format_time(a)),
@@ -143,15 +144,7 @@ fn draw_transport(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
 
     let s = &e.settings;
     let mut l2 = vec![Span::styled(
-        format!(
-            "   tono {:+} st · velocidad {:.0}% · tempo {:.0}% · volumen {:.0}% · {}{}",
-            s.pitch_semitones,
-            s.speed * 100.0,
-            s.tempo * 100.0,
-            s.volume.clamp(0.0, 1.0).cbrt() * 100.0,
-            e.playlist.repeat.name(),
-            if e.playlist.shuffle { " · aleatorio" } else { "" }
-        ),
+        trf!("   tono {} st · velocidad {}% · tempo {}% · volumen {}% · {}{}", format!("{:+}", s.pitch_semitones), format!("{:.0}", s.speed * 100.0), format!("{:.0}", s.tempo * 100.0), format!("{:.0}", s.volume.clamp(0.0, 1.0).cbrt() * 100.0), e.playlist.repeat.name(), if e.playlist.shuffle { tr(" · aleatorio") } else { "" }),
         Style::new().fg(DIM),
     )];
     if let Some((m, t)) = &app.message {
@@ -177,7 +170,7 @@ pub fn keyboard_range(width: u16) -> (i32, i32) {
 }
 
 fn draw_channels(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
-    let block = panel(&format!("{}  [Tab] cambia vista", View::Channels.title()));
+    let block = panel(&trf!("{}  [Tab] cambia vista", View::Channels.title()));
     let inner = block.inner(area);
     f.render_widget(block, area);
     let e = &app.engine;
@@ -196,12 +189,12 @@ fn draw_channels(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
     };
     let buf = f.buffer_mut();
     // Ruler with octave labels.
-    buf.set_string(inner.x, inner.y, " #  ●  MS nota", Style::new().fg(DIM));
+    buf.set_string(inner.x, inner.y, tr(" #  ●  MS nota"), Style::new().fg(DIM));
     for n in (lo..hi).step_by(12) {
         let x = kb_x + (n - lo) as u16;
         buf.set_string(x, inner.y, note_name(n, app.notation), Style::new().fg(DIM));
     }
-    buf.set_string(kb_x + (hi - lo) as u16 + 2, inner.y, "nivel     sample", Style::new().fg(DIM));
+    buf.set_string(kb_x + (hi - lo) as u16 + 2, inner.y, tr("nivel     sample"), Style::new().fg(DIM));
     let mute = e.settings.effective_mute();
     for v in 0..8usize {
         let y = inner.y + 1 + (v as u16) * spacing;
@@ -286,11 +279,11 @@ pub fn dim(c: Color) -> Color {
 }
 
 fn draw_roll(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
-    let block = panel(&format!("{}  · {:.0} s visibles  [z Z] zoom", View::Roll.title(), app.roll_secs));
+    let block = panel(&trf!("{}  · {} s visibles  [z Z] zoom", View::Roll.title(), format!("{:.0}", app.roll_secs)));
     let inner = block.inner(area);
     f.render_widget(block, area);
     let Some(a) = app.engine.timeline.clone() else {
-        f.render_widget(Paragraph::new("  Cargando…").style(Style::new().fg(DIM)), inner);
+        f.render_widget(Paragraph::new(tr("  Cargando…")).style(Style::new().fg(DIM)), inner);
         return;
     };
     let label_w = 6u16;
@@ -358,16 +351,16 @@ fn draw_registers(f: &mut Frame, vis: &VisState, area: Rect) {
     if r.len() < 128 {
         return;
     }
-    let mut lines = vec![Line::styled(" CH  VOL-L VOL-R  PITCH  SRCN  ADSR1 ADSR2  GAIN  ENVX  OUTX   estado", Style::new().fg(DIM))];
+    let mut lines = vec![Line::styled(tr(" CH  VOL-L VOL-R  PITCH  SRCN  ADSR1 ADSR2  GAIN  ENVX  OUTX   estado"), Style::new().fg(DIM))];
     for v in 0..8 {
         let b = v * 16;
         let info = &vis.voices[v];
         let st = if !info.active {
             "—"
         } else if info.releasing {
-            "liberación"
+            tr("liberación")
         } else {
-            "activa"
+            tr("activa")
         };
         lines.push(Line::from(vec![
             Span::styled(format!(" {}   ", v + 1), Style::new().fg(CH_COLORS[v])),
@@ -402,13 +395,13 @@ fn draw_registers(f: &mut Frame, vis: &VisState, area: Rect) {
     lines.push(Line::raw(""));
     lines.push(Line::raw(format!(" SPC700  PC {:04X}  A {:02X}  X {:02X}  Y {:02X}  SP {:02X}  PSW {}", c.pc, c.a, c.x, c.y, c.sp, flags)));
     let p = vis.ports_out;
-    lines.push(Line::raw(format!(" Puertos de salida  {:02X} {:02X} {:02X} {:02X}", p[0], p[1], p[2], p[3])));
+    lines.push(Line::raw(trf!(" Puertos de salida  {} {} {} {}", format!("{:02X}", p[0]), format!("{:02X}", p[1]), format!("{:02X}", p[2]), format!("{:02X}", p[3]))));
     f.render_widget(Paragraph::new(lines), inner);
 }
 
 fn draw_playlist(f: &mut Frame, app: &App, area: Rect) {
     let e = &app.engine;
-    let block = panel(&format!("Lista ({})", e.playlist.items.len()));
+    let block = panel(&trf!("Lista ({})", e.playlist.items.len()));
     let inner = block.inner(area);
     f.render_widget(block, area);
     let h = inner.height as usize;
@@ -449,22 +442,22 @@ fn draw_dsp(f: &mut Frame, app: &App, area: Rect) {
     let d = s.dsp_options;
     let lab = |t: &str| Span::styled(format!("{t:<14}"), Style::new().fg(DIM));
     let lines = vec![
-        Line::from(vec![lab("Interpolación"), Span::styled(format!("◂ {} ▸", s.interpolation.name()), Style::new().fg(ACCENT)), Span::styled("  i", Style::new().fg(FAINT))]),
-        Line::from(vec![lab("Tono"), Span::raw(format!("{:+} st", s.pitch_semitones)), Span::styled("        + -", Style::new().fg(FAINT))]),
-        Line::from(vec![lab("Velocidad"), Span::raw(format!("{:.0} %", s.speed * 100.0)), Span::styled("       [ ]", Style::new().fg(FAINT))]),
-        Line::from(vec![lab("Tempo"), Span::raw(format!("{:.0} %", s.tempo * 100.0)), Span::styled("  (práctica) { }", Style::new().fg(FAINT))]),
-        Line::from(vec![lab("Volumen"), Span::raw(format!("{:.0} %", s.volume.clamp(0.0, 1.0).cbrt() * 100.0)), Span::styled("       v V", Style::new().fg(FAINT))]),
-        Line::from(vec![check(s.bass_boost), Span::raw(" graves B   "), check(s.lowpass), Span::raw(" paso bajo P")]),
-        Line::from(vec![check(s.reverse_stereo), Span::raw(" invertir R ")]),
-        Line::from(vec![Span::styled("Desactivar: ", Style::new().fg(DIM)), check(d.disable_echo), Span::raw("eco E "), check(d.disable_fir), Span::raw("FIR F")]),
-        Line::from(vec![Span::raw("  "), check(d.disable_surround), Span::raw("surr U "), check(d.disable_pmod), Span::raw("pmod M "), check(d.disable_noise), Span::raw("ruido Y")]),
-        Line::from(vec![Span::raw("  "), check(d.disable_envelope), Span::raw("envolvente X")]),
+        Line::from(vec![lab(tr("Interpolación")), Span::styled(format!("◂ {} ▸", s.interpolation.name()), Style::new().fg(ACCENT)), Span::styled("  i", Style::new().fg(FAINT))]),
+        Line::from(vec![lab(tr("Tono")), Span::raw(format!("{:+} st", s.pitch_semitones)), Span::styled("        + -", Style::new().fg(FAINT))]),
+        Line::from(vec![lab(tr("Velocidad")), Span::raw(format!("{:.0} %", s.speed * 100.0)), Span::styled("       [ ]", Style::new().fg(FAINT))]),
+        Line::from(vec![lab(tr("Tempo")), Span::raw(format!("{:.0} %", s.tempo * 100.0)), Span::styled(tr("  (práctica) { }"), Style::new().fg(FAINT))]),
+        Line::from(vec![lab(tr("Volumen")), Span::raw(format!("{:.0} %", s.volume.clamp(0.0, 1.0).cbrt() * 100.0)), Span::styled("       v V", Style::new().fg(FAINT))]),
+        Line::from(vec![check(s.bass_boost), Span::raw(tr(" graves B   ")), check(s.lowpass), Span::raw(tr(" paso bajo P"))]),
+        Line::from(vec![check(s.reverse_stereo), Span::raw(tr(" invertir R "))]),
+        Line::from(vec![Span::styled(tr("Desactivar: "), Style::new().fg(DIM)), check(d.disable_echo), Span::raw(tr("eco E ")), check(d.disable_fir), Span::raw("FIR F")]),
+        Line::from(vec![Span::raw("  "), check(d.disable_surround), Span::raw(tr("surr U ")), check(d.disable_pmod), Span::raw(tr("pmod M ")), check(d.disable_noise), Span::raw(tr("ruido Y"))]),
+        Line::from(vec![Span::raw("  "), check(d.disable_envelope), Span::raw(tr("envolvente X"))]),
     ];
     f.render_widget(Paragraph::new(lines), inner);
 }
 
 fn draw_info(f: &mut Frame, app: &App, area: Rect) {
-    let block = panel("Canción");
+    let block = panel(tr("Canción"));
     let inner = block.inner(area);
     f.render_widget(block, area);
     let e = &app.engine;
@@ -472,7 +465,7 @@ fn draw_info(f: &mut Frame, app: &App, area: Rect) {
     let lab = |t: &str| Span::styled(format!("{t:<10}"), Style::new().fg(DIM));
     if let Some(s) = &e.song {
         let t = &s.spc.tags;
-        for (k, v) in [("Juego", &t.game), ("Artista", &t.artist), ("Dump", &t.dumper), ("Fecha", &t.date)] {
+        for (k, v) in [(tr("Juego"), &t.game), (tr("Artista"), &t.artist), (tr("Dump"), &t.dumper), (tr("Fecha"), &t.date)] {
             if !v.is_empty() {
                 lines.push(Line::from(vec![lab(k), Span::raw(v.clone())]));
             }
@@ -481,20 +474,20 @@ fn draw_info(f: &mut Frame, app: &App, area: Rect) {
     match &e.analysis {
         Some(a) => {
             let lp = match a.song_loop {
-                Some(l) => format!("intro {} + {}", format_time(l.start), format_time(l.length)),
-                None => a.end.map(|x| format!("sin bucle · {}", format_time(x))).unwrap_or("no detectado".into()),
+                Some(l) => trf!("intro {} + {}", format_time(l.start), format_time(l.length)),
+                None => a.end.map(|x| trf!("sin bucle · {}", format_time(x))).unwrap_or(tr("no detectado").into()),
             };
-            lines.push(Line::from(vec![lab("Bucle"), Span::raw(lp)]));
+            lines.push(Line::from(vec![lab(tr("Bucle")), Span::raw(lp)]));
             if let Some(b) = a.bpm {
-                lines.push(Line::from(vec![lab("Tempo"), Span::raw(format!("~{b:.0} BPM"))]));
+                lines.push(Line::from(vec![lab(tr("Tempo")), Span::raw(format!("~{b:.0} BPM"))]));
             }
             let pitched = a.samples.values().filter(|s| !s.percussive).count();
-            lines.push(Line::from(vec![lab("Samples"), Span::raw(format!("{} ({} melódicos)", a.samples.len(), pitched))]));
+            lines.push(Line::from(vec![lab(tr("Samples")), Span::raw(trf!("{} ({pitched} melódicos)", a.samples.len(), pitched))]));
         }
-        None => lines.push(Line::styled("Analizando…", Style::new().fg(DIM))),
+        None => lines.push(Line::styled(tr("Analizando…"), Style::new().fg(DIM))),
     }
-    lines.push(Line::from(vec![lab("Notación"), Span::raw(match app.notation {
-        spcdeck_engine::spc_tools::Notation::Latin => "Do Re Mi (N)",
+    lines.push(Line::from(vec![lab(tr("Notación")), Span::raw(match app.notation {
+        spcdeck_engine::spc_tools::Notation::Latin => tr("Do Re Mi (N)"),
         spcdeck_engine::spc_tools::Notation::English => "C D E (N)",
     })]));
     f.render_widget(Paragraph::new(lines), inner);
@@ -502,8 +495,8 @@ fn draw_info(f: &mut Frame, app: &App, area: Rect) {
 
 fn draw_keybar(f: &mut Frame, app: &App, area: Rect) {
     let keys: &[(&str, &str)] = match app.view {
-        View::Learn => &[("␣", "play"), ("←→", "buscar"), ("{ }", "tempo"), (", .", "canal"), ("a", "A–B"), ("N", "notación"), ("Tab", "vista"), ("?", "ayuda"), ("q", "salir")],
-        _ => &[("␣", "play"), ("←→", "buscar"), ("1-8", "silenciar"), ("F1-8", "solo"), ("i", "interp."), ("l L", "vueltas"), ("b", "bucle ∞"), ("a", "A–B"), ("e", "exportar"), ("Tab", "vista"), ("?", "ayuda"), ("q", "salir")],
+        View::Learn => &[("␣", "play"), ("←→", tr("buscar")), ("{ }", tr("tempo")), (", .", tr("canal")), ("a", "A–B"), ("N", tr("notación")), (tr("Tab"), tr("vista")), ("?", tr("ayuda")), ("q", tr("salir"))],
+        _ => &[("␣", "play"), ("←→", tr("buscar")), ("1-8", tr("silenciar")), ("F1-8", tr("solo")), ("i", tr("interp.")), ("l L", tr("vueltas")), ("b", tr("bucle ∞")), ("a", "A–B"), ("e", tr("exportar")), (tr("Tab"), tr("vista")), ("?", tr("ayuda")), ("q", tr("salir"))],
     };
     let mut spans = Vec::new();
     for (k, d) in keys {
@@ -522,37 +515,37 @@ fn centered(area: Rect, w: u16, h: u16) -> Rect {
 fn draw_help(f: &mut Frame, area: Rect) {
     let r = centered(area, 78, 32);
     f.render_widget(Clear, r);
-    let block = panel("Ayuda · cualquier tecla para cerrar");
+    let block = panel(tr("Ayuda · cualquier tecla para cerrar"));
     let inner = block.inner(r);
     f.render_widget(block, r);
     let rows = [
-        ("Espacio", "reproducir / pausa"),
-        ("← →", "retroceder / avanzar 5 s"),
-        ("↑ ↓  Enter", "moverse en la lista / reproducir"),
-        ("n  p  s", "siguiente / anterior / detener"),
-        ("1-8", "silenciar canal"),
-        ("F1-F8   0", "escuchar solo un canal / quitar silencios"),
-        ("i", "interpolación: lineal, cúbica, gaussiana, sinc"),
-        ("+ -", "tono en semitonos"),
-        ("[ ]", "velocidad (cambia el tono)"),
-        ("{ }", "tempo sin cambiar el tono (para practicar)"),
-        ("v V", "volumen"),
-        ("l  L", "una vuelta más / menos del bucle"),
-        ("b", "bucle infinito sí/no"),
-        ("a  x", "marcar A, luego B (repetir tramo) / quitar"),
-        ("r", "repetir: no, toda la lista, una pista"),
-        ("S", "aleatorio sí/no"),
-        ("Tab", "vista: canales, rollo de piano, aprender, registros"),
-        (", .", "aprender: elegir canal"),
-        ("k", "practicar con teclado MIDI: apagada, esperar notas, ritmo"),
-        ("o  K", "práctica: cualquier octava / silenciar la voz que tocas"),
-        ("N", "notación Do-Re-Mi / C-D-E"),
-        ("z Z", "rollo de piano: acercar / alejar"),
-        ("B P R", "graves, paso bajo, invertir estéreo"),
-        ("H", "volver a los valores de SNES real"),
-        ("E F U M Y X", "desactivar eco, FIR, surround, pmod, ruido, envolvente"),
-        ("e", "exportar: WAV, pistas, MIDI, tracker .it, samples"),
-        ("q", "salir"),
+        (tr("Espacio"), tr("reproducir / pausa")),
+        ("← →", tr("retroceder / avanzar 5 s")),
+        (tr("↑ ↓  Enter"), tr("moverse en la lista / reproducir")),
+        ("n  p  s", tr("siguiente / anterior / detener")),
+        ("1-8", tr("silenciar canal")),
+        ("F1-F8   0", tr("escuchar solo un canal / quitar silencios")),
+        ("i", tr("interpolación: lineal, cúbica, gaussiana, sinc")),
+        ("+ -", tr("tono en semitonos")),
+        ("[ ]", tr("velocidad (cambia el tono)")),
+        ("{ }", tr("tempo sin cambiar el tono (para practicar)")),
+        ("v V", tr("volumen")),
+        ("l  L", tr("una vuelta más / menos del bucle")),
+        ("b", tr("bucle infinito sí/no")),
+        ("a  x", tr("marcar A, luego B (repetir tramo) / quitar")),
+        ("r", tr("repetir: no, toda la lista, una pista")),
+        ("S", tr("aleatorio sí/no")),
+        (tr("Tab"), tr("vista: canales, rollo de piano, aprender, registros")),
+        (", .", tr("aprender: elegir canal")),
+        ("k", tr("practicar con teclado MIDI: apagada, esperar notas, ritmo")),
+        ("o  K", tr("práctica: cualquier octava / silenciar la voz que tocas")),
+        ("N", tr("notación Do-Re-Mi / C-D-E")),
+        ("z Z", tr("rollo de piano: acercar / alejar")),
+        ("B P R", tr("graves, paso bajo, invertir estéreo")),
+        ("H", tr("volver a los valores de SNES real")),
+        ("E F U M Y X", tr("desactivar eco, FIR, surround, pmod, ruido, envolvente")),
+        ("e", tr("exportar: WAV, pistas, MIDI, tracker .it, samples")),
+        ("q", tr("salir")),
     ];
     let lines: Vec<Line> = rows
         .iter()
@@ -564,7 +557,7 @@ fn draw_help(f: &mut Frame, area: Rect) {
 fn draw_export(f: &mut Frame, d: &ExportDialog, area: Rect) {
     let r = centered(area, 84, 15);
     f.render_widget(Clear, r);
-    let block = panel("Exportar");
+    let block = panel(tr("Exportar"));
     let inner = block.inner(r);
     f.render_widget(block, r);
     let row = |i: usize, content: Vec<Span<'static>>| {
@@ -573,16 +566,16 @@ fn draw_export(f: &mut Frame, d: &ExportDialog, area: Rect) {
         Line::from(v)
     };
     let lines = vec![
-        row(0, vec![check(d.wav), Span::raw(" WAV (mezcla)")]),
-        row(1, vec![check(d.stems), Span::raw(" Pistas por canal (WAV)")]),
-        row(2, vec![check(d.midi), Span::raw(" MIDI (.mid) editable, una pista por canal")]),
-        row(3, vec![check(d.it), Span::raw(" Tracker Impulse (.it): samples, envolventes y notas")]),
-        row(4, vec![check(d.samples), Span::raw(" Samples BRR → WAV (con bucle y nota raíz)")]),
-        row(5, vec![Span::raw(format!(" Vueltas del bucle  ◂ {} ▸", d.loops))]),
-        row(6, vec![Span::raw(format!(" Frecuencia         ◂ {} Hz ▸", d.rate))]),
-        row(7, vec![Span::styled(format!(" Carpeta: {}", d.dir.display()), Style::new().fg(DIM))]),
+        row(0, vec![check(d.wav), Span::raw(tr(" WAV (mezcla)"))]),
+        row(1, vec![check(d.stems), Span::raw(tr(" Pistas por canal (WAV)"))]),
+        row(2, vec![check(d.midi), Span::raw(tr(" MIDI (.mid) editable, una pista por canal"))]),
+        row(3, vec![check(d.it), Span::raw(tr(" Tracker Impulse (.it): samples, envolventes y notas"))]),
+        row(4, vec![check(d.samples), Span::raw(tr(" Samples BRR → WAV (con bucle y nota raíz)"))]),
+        row(5, vec![Span::raw(trf!(" Vueltas del bucle  ◂ {} ▸", d.loops))]),
+        row(6, vec![Span::raw(trf!(" Frecuencia         ◂ {} Hz ▸", d.rate))]),
+        row(7, vec![Span::styled(trf!(" Carpeta: {}", d.dir.display()), Style::new().fg(DIM))]),
         Line::raw(""),
-        Line::styled("   ↑↓ elegir · espacio marcar · ←→ cambiar · Enter exportar · Esc cancelar", Style::new().fg(DIM)),
+        Line::styled(tr("   ↑↓ elegir · espacio marcar · ←→ cambiar · Enter exportar · Esc cancelar"), Style::new().fg(DIM)),
     ];
     f.render_widget(Paragraph::new(lines), inner);
 }

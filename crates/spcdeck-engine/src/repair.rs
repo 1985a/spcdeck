@@ -2,6 +2,7 @@
 //! from the loop the analysis measured. The original is copied to a backup
 //! folder first, so a whole batch can be undone.
 
+use spcdeck_i18n::{tr, trf};
 use crate::cache;
 use spc_core::spc_file::XID6_TICKS_PER_SECOND;
 use spc_core::{SpcFile, Tags};
@@ -30,11 +31,7 @@ pub fn completed_tags(t: &Tags, a: &Analysis) -> Result<Tags, String> {
                 Some(s) => {
                     let play = s as u64 * SR;
                     if l.start + l.length > play + 2 * SR {
-                        return Err(format!(
-                            "el bucle detectado ({}) no cuadra con la duración del archivo ({})",
-                            mmss((l.start + l.length) as f64 / SR as f64),
-                            mmss(s as f64)
-                        ));
+                        return Err(trf!("el bucle detectado ({}) no cuadra con la duración del archivo ({})", mmss((l.start + l.length) as f64 / SR as f64), mmss(s as f64)));
                     }
                     // Nearest whole number of loops, unless that overshoots by more than 2 s.
                     let body = play.saturating_sub(l.start);
@@ -58,15 +55,15 @@ pub fn completed_tags(t: &Tags, a: &Analysis) -> Result<Tags, String> {
         n.fade_ms.get_or_insert(10_000);
     } else if let Some(e) = a.end {
         if has_play {
-            return Err("termina sola y ya tenía duración".into());
+            return Err(tr("termina sola y ya tenía duración").into());
         }
         n.play_seconds = Some((e as f64 / SR as f64).ceil().max(1.0) as u32);
         n.fade_ms.get_or_insert(1_000);
     } else {
-        return Err("no se encontró bucle ni final".into());
+        return Err(tr("no se encontró bucle ni final").into());
     }
     if n == *t {
-        return Err("no hay nada que añadir".into());
+        return Err(tr("no hay nada que añadir").into());
     }
     Ok(n)
 }
@@ -80,16 +77,16 @@ pub fn describe(t: &Tags) -> String {
     let secs = |ticks: u32| ticks as f64 / XID6_TICKS_PER_SECOND as f64;
     let mut parts = Vec::new();
     if let (Some(i), Some(l)) = (t.intro_ticks, t.loop_ticks) {
-        parts.push(format!("intro {} + bucle {} × {}", mmss(secs(i)), mmss(secs(l)), t.loop_count.unwrap_or(1)));
+        parts.push(trf!("intro {} + bucle {} × {}", mmss(secs(i)), mmss(secs(l)), t.loop_count.unwrap_or(1)));
     }
     if let Some(s) = t.play_seconds.filter(|&s| s > 0) {
-        parts.push(format!("duración {}", mmss(s as f64)));
+        parts.push(trf!("duración {}", mmss(s as f64)));
     }
     if let Some(f) = t.fade_ms {
-        parts.push(format!("fundido {} s", (f as f64 / 1000.0).round()));
+        parts.push(trf!("fundido {} s", (f as f64 / 1000.0).round()));
     }
     if parts.is_empty() {
-        "sin datos".into()
+        tr("sin datos").into()
     } else {
         parts.join(" · ")
     }
@@ -189,7 +186,7 @@ pub fn repair_file(path: &Path, backup: &parking_lot::Mutex<Backup>) -> Outcome 
         Err(e) => return Outcome::Failed(e.to_string()),
     };
     if let Err(e) = backup.lock().keep(path, &original) {
-        return Outcome::Failed(format!("no se pudo guardar la copia: {e}"));
+        return Outcome::Failed(trf!("no se pudo guardar la copia: {e}", e));
     }
     match write_atomic(path, &data) {
         Ok(()) => Outcome::Fixed { before: describe(&spc.tags), after: describe(&tags) },

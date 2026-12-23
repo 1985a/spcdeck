@@ -1,6 +1,7 @@
 //! Note editor: the song's notes on a piano roll, editable, saved as a new SPC
 //! that plays them with the game's own instruments.
 
+use spcdeck_i18n::{tr, trf};
 mod midi;
 use crate::theme::*;
 use crate::widgets::{caption, chip};
@@ -242,7 +243,7 @@ impl Editor {
     /// Select the first `count` notes of `voice` (used for screenshots).
     pub fn select_first(&mut self, voice: u8, count: usize) {
         self.selected = self.arr.notes.iter().enumerate().filter(|(_, n)| n.voice == voice).take(count).map(|(i, _)| i).collect();
-        self.status = format!("{count} notas seleccionadas");
+        self.status = trf!("{count} notas seleccionadas", count);
     }
 
     fn snapshot(&self, with_mix: bool) -> Snapshot {
@@ -409,7 +410,7 @@ impl Editor {
                 .or_else(|| self.analysis.notes.iter().find(|n| n.keyed && !self.analysis.is_percussive(n)))
         };
         let Some(t) = template.cloned() else {
-            self.status = "Elige una muestra del banco para dibujar notas".into();
+            self.status = tr("Elige una muestra del banco para dibujar notas").into();
             return;
         };
         let pitch = if self.analysis.is_percussive(&t) {
@@ -417,7 +418,7 @@ impl Editor {
         } else if let Some(p) = import::pitch_for_hz(midi_to_hz(midi as f64), self.analysis.base_hz(t.srcn)) {
             p
         } else {
-            self.status = "Altura fuera de rango. Elige otra muestra o baja una octava".into();
+            self.status = tr("Altura fuera de rango. Elige otra muestra o baja una octava").into();
             return;
         };
         self.checkpoint();
@@ -441,10 +442,10 @@ impl Editor {
     }
     pub fn bake(&mut self) -> Result<usize, String> {
         if self.arr.notes.is_empty() {
-            return Err("Añade notas antes de fijar la mezcla".into());
+            return Err(tr("Añade notas antes de fijar la mezcla").into());
         }
         if self.mix == Mix::UNITY {
-            return Err("Los niveles y el panorama ya están centrados".into());
+            return Err(tr("Los niveles y el panorama ya están centrados").into());
         }
         let mut settings = PlaybackSettings::default();
         self.mix.apply(&mut settings);
@@ -483,13 +484,13 @@ impl Editor {
     }
     fn render_project(&self) -> (Arc<Song>, Arc<Analysis>) {
         let spc = self.build().unwrap_or_else(|_| spcdeck_engine::spc_tools::arrange::project_preview(&self.base.spc, &self.arr));
-        let song = Song { path: None, display_name: format!("{} (editada)", self.base.display_name), spc };
+        let song = Song { path: None, display_name: trf!("{} (editada)", self.base.display_name), spc };
         (Arc::new(song), self.arrangement_analysis())
     }
     pub fn listen(&mut self) -> Arc<Song> {
         let (song, analysis) = self.render_project();
         if song.spc.sequence.is_some() {
-            self.status = "Reproducción directa · guarda como .spcdeck o exporta el audio".into();
+            self.status = tr("Reproducción directa · guarda como .spcdeck o exporta el audio").into();
         }
         self.preview = Some(song.clone());
         self.last_analysis = Some(analysis);
@@ -578,70 +579,70 @@ impl Editor {
         // ---- toolbar
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add(egui::Button::new(RichText::new("\u{f04b}  Escuchar edición").strong().color(BG)).fill(GREEN))
-                .on_hover_text("Escucha desde el inicio de la vista, incluso si el arreglo excede la memoria del SPC")
+                .add(egui::Button::new(RichText::new(tr("\u{f04b}  Escuchar edición")).strong().color(BG)).fill(GREEN))
+                .on_hover_text(tr("Escucha desde el inicio de la vista, incluso si el arreglo excede la memoria del SPC"))
                 .clicked()
             {
                 let song = self.listen();
                 action = EditorAction::Play(song, self.view_start as u64);
             }
-            if ui.button("\u{f1da}  Original").on_hover_text("Volver a escuchar la canción original").clicked() {
+            if ui.button(tr("\u{f1da}  Original")).on_hover_text(tr("Volver a escuchar la canción original")).clicked() {
                 self.source = ExportSource::Original;
                 self.solo_part = None;
                 action = EditorAction::BackToOriginal;
             }
-            ui.checkbox(&mut self.follow, "\u{f124}  Seguir")
-                .on_hover_text("Desplaza la vista para mostrar lo que está sonando. Al mover la vista a mano se detiene unos segundos");
-            ui.checkbox(&mut self.hear_notes, "\u{f028}  Oír notas")
-                .on_hover_text("Suena la nota con su instrumento al pulsarla, dibujarla o cambiar su altura");
+            ui.checkbox(&mut self.follow, tr("\u{f124}  Seguir"))
+                .on_hover_text(tr("Desplaza la vista para mostrar lo que está sonando. Al mover la vista a mano se detiene unos segundos"));
+            ui.checkbox(&mut self.hear_notes, tr("\u{f028}  Oír notas"))
+                .on_hover_text(tr("Suena la nota con su instrumento al pulsarla, dibujarla o cambiar su altura"));
             ui.separator();
-            if ui.add_enabled(!self.undo.is_empty(), egui::Button::new("\u{f0e2}  Deshacer")).on_hover_text("Ctrl+Z").clicked() {
+            if ui.add_enabled(!self.undo.is_empty(), egui::Button::new(tr("\u{f0e2}  Deshacer"))).on_hover_text(tr("Ctrl+Z")).clicked() {
                 self.undo();
             }
-            if ui.add_enabled(!self.redo.is_empty(), egui::Button::new("\u{f01e}  Rehacer")).on_hover_text("Ctrl+Y").clicked() {
+            if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(tr("\u{f01e}  Rehacer"))).on_hover_text(tr("Ctrl+Y")).clicked() {
                 self.redo();
             }
             ui.separator();
             let has_sel = !self.selected.is_empty();
-            if ui.add_enabled(has_sel, egui::Button::new("−1")).on_hover_text("Bajar un semitono (flecha abajo)").clicked() {
+            if ui.add_enabled(has_sel, egui::Button::new("−1")).on_hover_text(tr("Bajar un semitono (flecha abajo)")).clicked() {
                 self.transpose(-1);
             }
-            if ui.add_enabled(has_sel, egui::Button::new("+1")).on_hover_text("Subir un semitono (flecha arriba)").clicked() {
+            if ui.add_enabled(has_sel, egui::Button::new("+1")).on_hover_text(tr("Subir un semitono (flecha arriba)")).clicked() {
                 self.transpose(1);
             }
-            if ui.add_enabled(has_sel, egui::Button::new("Octava +")).on_hover_text("Shift + flecha arriba").clicked() {
+            if ui.add_enabled(has_sel, egui::Button::new(tr("Octava +"))).on_hover_text(tr("Shift + flecha arriba")).clicked() {
                 self.transpose(12);
             }
-            if ui.add_enabled(has_sel, egui::Button::new("Octava −")).on_hover_text("Shift + flecha abajo").clicked() {
+            if ui.add_enabled(has_sel, egui::Button::new(tr("Octava −"))).on_hover_text(tr("Shift + flecha abajo")).clicked() {
                 self.transpose(-12);
             }
-            if ui.add_enabled(has_sel, egui::Button::new("\u{f24d}  Duplicar")).on_hover_text("Ctrl+D").clicked() {
+            if ui.add_enabled(has_sel, egui::Button::new(tr("\u{f24d}  Duplicar"))).on_hover_text(tr("Ctrl+D")).clicked() {
                 self.duplicate_selected();
             }
-            if ui.add_enabled(has_sel, egui::Button::new("\u{f2ed}  Borrar")).on_hover_text("Supr").clicked() {
+            if ui.add_enabled(has_sel, egui::Button::new(tr("\u{f2ed}  Borrar"))).on_hover_text(tr("Supr")).clicked() {
                 self.delete_selected();
             }
             ui.separator();
-            if ui.add(egui::Button::new(RichText::new("\u{f0c7}  Guardar SPC…").strong().color(BG)).fill(ACCENT)).clicked() {
+            if ui.add(egui::Button::new(RichText::new(tr("\u{f0c7}  Guardar SPC…")).strong().color(BG)).fill(ACCENT)).clicked() {
                 match self.build() {
                     Ok(spc) => action = EditorAction::SaveSpc(spc),
                     Err(e) => self.status = e,
                 }
             }
-            if ui.button("\u{f56e}  Exportar MIDI…").clicked() {
+            if ui.button(tr("\u{f56e}  Exportar MIDI…")).clicked() {
                 action = EditorAction::ExportMidi;
             }
-            ui.menu_button("\u{f028}  Eco y volumen", |ui| {
+            ui.menu_button(tr("\u{f028}  Eco y volumen"), |ui| {
                 let mut g = self.arr.globals.clone();
                 let mut changed = false;
                 ui.set_min_width(285.);
-                if ui.add(egui::Slider::new(&mut g.evol_l, -128..=127).text("Eco")).changed() {
+                if ui.add(egui::Slider::new(&mut g.evol_l, -128..=127).text(tr("Eco"))).changed() {
                     g.evol_r = g.evol_l;
                     changed = true;
                 }
-                changed |= ui.add(egui::Slider::new(&mut g.efb, -128..=127).text("Realimentación")).changed();
-                changed |= ui.add(egui::Slider::new(&mut g.edl, 0..=15).text("Retardo ×16 ms")).changed();
-                if ui.add(egui::Slider::new(&mut g.mvol_l, -128..=127).text("Volumen")).changed() {
+                changed |= ui.add(egui::Slider::new(&mut g.efb, -128..=127).text(tr("Realimentación"))).changed();
+                changed |= ui.add(egui::Slider::new(&mut g.edl, 0..=15).text(tr("Retardo ×16 ms"))).changed();
+                if ui.add(egui::Slider::new(&mut g.mvol_l, -128..=127).text(tr("Volumen"))).changed() {
                     g.mvol_r = g.mvol_l;
                     changed = true;
                 }
@@ -652,8 +653,8 @@ impl Editor {
             });
         });
         ui.horizontal_wrapped(|ui| {
-            caption(ui, "Canal");
-            if chip(ui, self.filter.is_none(), "Todos", TEXT) {
+            caption(ui, tr("Canal"));
+            if chip(ui, self.filter.is_none(), tr("Todos"), TEXT) {
                 self.filter = None;
             }
             for v in 0..8u8 {
@@ -663,24 +664,24 @@ impl Editor {
                 }
             }
             if let Some(v) = self.filter {
-                if ui.button(format!("Quitar canal {}", v + 1)).on_hover_text("Borra todas las notas de este canal").clicked() {
+                if ui.button(trf!("Quitar canal {}", v + 1)).on_hover_text(tr("Borra todas las notas de este canal")).clicked() {
                     self.checkpoint();
                     self.arr.notes.retain(|n| n.voice != v);
                     self.selected.clear();
                 }
             }
             ui.separator();
-            let label = self.draw_instrument.map_or("Automático".into(), |(src, noise)| {
+            let label = self.draw_instrument.map_or(tr("Automático").into(), |(src, noise)| {
                 let name =
-                    if noise { "Ruido".into() } else { spcdeck_engine::instrument_label(Some(&self.analysis), src).unwrap_or("Muestra".into()) };
+                    if noise { tr("Ruido").into() } else { spcdeck_engine::instrument_label(Some(&self.analysis), src).unwrap_or(tr("Muestra").into()) };
                 format!("{src:02X} · {name}")
             });
-            caption(ui, "\u{f303}  Dibujar");
+            caption(ui, tr("\u{f303}  Dibujar"));
             egui::ComboBox::from_id_salt("draw-instrument")
                 .width(145.)
                 .selected_text(label)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.draw_instrument, None, "Automático");
+                    ui.selectable_value(&mut self.draw_instrument, None, tr("Automático"));
                     for t in import::instruments(&self.analysis) {
                         let id = (t.attack.srcn, t.attack.noise);
                         if ui.selectable_value(&mut self.draw_instrument, Some(id), t.label).clicked() {
@@ -689,31 +690,31 @@ impl Editor {
                     }
                 })
                 .response
-                .on_hover_text("Instrumento para las notas nuevas. La percusión usa la altura de la muestra.");
+                .on_hover_text(tr("Instrumento para las notas nuevas. La percusión usa la altura de la muestra."));
             ui.separator();
-            caption(ui, "Rejilla");
+            caption(ui, tr("Rejilla"));
             egui::ComboBox::from_id_salt("grid")
                 .selected_text(match self.grid {
-                    0 => "libre".to_string(),
-                    1 => "1 tiempo".to_string(),
-                    g => format!("1/{g} de tiempo"),
+                    0 => tr("libre").to_string(),
+                    1 => tr("1 tiempo").to_string(),
+                    g => trf!("1/{g} de tiempo", g),
                 })
                 .width(110.0)
                 .show_ui(ui, |ui| {
-                    for (g, l) in [(1, "1 tiempo"), (2, "1/2"), (4, "1/4"), (8, "1/8"), (0, "libre")] {
+                    for (g, l) in [(1, tr("1 tiempo")), (2, "1/2"), (4, "1/4"), (8, "1/8"), (0, tr("libre"))] {
                         ui.selectable_value(&mut self.grid, g, l);
                     }
                 });
             ui.separator();
             let mut looped = self.arr.loop_start.is_some();
-            if ui.checkbox(&mut looped, "Bucle").on_hover_text("Al llegar al final vuelve al inicio del bucle").changed() {
+            if ui.checkbox(&mut looped, tr("Bucle")).on_hover_text(tr("Al llegar al final vuelve al inicio del bucle")).changed() {
                 self.checkpoint();
                 self.arr.loop_start = if looped { Some(self.arr.loop_start.unwrap_or(0)) } else { None };
                 self.modified = true;
             }
             if let Some(l) = self.arr.loop_start {
-                ui.label(RichText::new(format!("desde {} · fin {}", format_time(l), format_time(self.arr.end))).monospace().color(MUTED));
-                if ui.small_button("\u{f2f1}  Bucle desde aquí").on_hover_text("El bucle empieza donde empieza la vista").clicked() {
+                ui.label(RichText::new(trf!("desde {} · fin {}", format_time(l), format_time(self.arr.end))).monospace().color(MUTED));
+                if ui.small_button(tr("\u{f2f1}  Bucle desde aquí")).on_hover_text(tr("El bucle empieza donde empieza la vista")).clicked() {
                     self.checkpoint();
                     self.arr.loop_start = Some((self.view_start as u64).min(self.arr.end.saturating_sub(32000)));
                     self.modified = true;
@@ -822,12 +823,12 @@ impl Editor {
         if let Some(l) = self.arr.loop_start {
             let x = x_of(l as f64);
             p.line_segment([pos2(x, area.top()), pos2(x, lane.bottom())], Stroke::new(2.0, YELLOW));
-            p.text(pos2(x + 4.0, area.top() + 14.0), Align2::LEFT_TOP, "bucle", FontId::proportional(11.0), YELLOW);
+            p.text(pos2(x + 4.0, area.top() + 14.0), Align2::LEFT_TOP, tr("bucle"), FontId::proportional(11.0), YELLOW);
         }
         let xe = x_of(self.arr.end as f64);
         p.line_segment([pos2(xe, area.top()), pos2(xe, lane.bottom())], Stroke::new(2.0, RED));
         p.rect_filled(lane, 4.0, Color32::from_rgb(23, 24, 31));
-        p.text(pos2(rect.left() + 6.0, lane.center().y), Align2::LEFT_CENTER, "perc.", FontId::monospace(10.5), MUTED);
+        p.text(pos2(rect.left() + 6.0, lane.center().y), Align2::LEFT_CENTER, tr("perc."), FontId::monospace(10.5), MUTED);
 
         // Notes. Those sounding now are lit, and so is their row in the name column.
         let mut hits: Vec<(usize, Rect)> = Vec::new();
@@ -971,7 +972,7 @@ impl Editor {
                         if let Some(j) = first_n {
                             let n = &self.arr.notes[j];
                             self.status =
-                                format!("{} nota(s) · {} · {}", cnt, note_name_ascii(self.midi(n).round() as i32, notation), format_time(n.start));
+                                trf!("{cnt} nota(s) · {} · {}", cnt, note_name_ascii(self.midi(n).round() as i32, notation), format_time(n.start));
                         }
                     }
                 }
@@ -1033,13 +1034,7 @@ impl Editor {
                             self.selected = [i].into_iter().collect();
                         }
                         let n = &self.arr.notes[i];
-                        self.status = format!(
-                            "Canal {} · {} · {} · SRC {:02X}",
-                            n.voice + 1,
-                            note_name_ascii(self.midi(n).round() as i32, notation),
-                            format_time(n.start),
-                            n.srcn
-                        );
+                        self.status = trf!("Canal {} · {} · {} · SRC {}", n.voice + 1, note_name_ascii(self.midi(n).round() as i32, notation), format_time(n.start), format!("{:02X}", n.srcn));
                         let n = n.clone();
                         self.hear_note(&n);
                     }
@@ -1060,17 +1055,17 @@ impl Editor {
         // ---- status line and instruments
         ui.horizontal(|ui| {
             let sel = self.selected.len();
-            ui.label(RichText::new(format!("{} notas · {} seleccionadas", self.arr.notes.len(), sel)).color(MUTED));
+            ui.label(RichText::new(trf!("{} notas · {sel} seleccionadas", self.arr.notes.len(), sel)).color(MUTED));
             ui.separator();
             ui.label(RichText::new(&self.status).color(YELLOW));
         });
         ui.label(
-            RichText::new("Doble clic: nueva nota · Arrastrar: mover (en el borde: alargar) · Arrastrar en vacío: seleccionar · Flechas: transponer/mover · Supr: borrar · Rueda: desplazar · Ctrl+rueda: zoom · Shift+rueda: tono")
+            RichText::new(tr("Doble clic: nueva nota · Arrastrar: mover (en el borde: alargar) · Arrastrar en vacío: seleccionar · Flechas: transponer/mover · Supr: borrar · Rueda: desplazar · Ctrl+rueda: zoom · Shift+rueda: tono"))
                 .size(11.5)
                 .color(MUTED),
         );
         ui.horizontal_wrapped(|ui| {
-            caption(ui, "Instrumentos");
+            caption(ui, tr("Instrumentos"));
             let mut srcns: Vec<u8> = self.arr.notes.iter().map(|n| n.srcn).collect();
             srcns.sort_unstable();
             srcns.dedup();
@@ -1082,23 +1077,23 @@ impl Editor {
                         format!("{kind}SRC {s:02X} · {}", note_name_ascii(spcdeck_engine::spc_tools::notes::hz_to_midi(hz).round() as i32, notation))
                     }
                     _ if !kind.is_empty() => format!("{kind}SRC {s:02X}"),
-                    _ => format!("SRC {s:02X} · perc."),
+                    _ => trf!("SRC {s} · perc.", s = format!("{:02X}", s)),
                 };
                 let heard = self.part_start(s, 0);
                 let label = match heard {
                     Some(t) => format!("{label} · {}", format_time(t)),
                     None => label,
                 };
-                if ui.small_button("\u{f04b}").on_hover_text(format!("Escuchar el instrumento SRC {s:02X}")).clicked() {
+                if ui.small_button("\u{f04b}").on_hover_text(trf!("Escuchar el instrumento SRC {s}", s = format!("{:02X}", s))).clicked() {
                     let noise = self.arr.notes.iter().find(|n| n.srcn == s).map(|n| n.noise).unwrap_or(false);
                     self.hear_instrument(s, noise);
                 }
                 let text = RichText::new(format!("\u{f1de}  {label}"));
                 let (text, tip) = match heard {
-                    Some(_) => (text, "Forma de onda, BRR, envolvente y automatización. La hora es donde empieza a sonar"),
+                    Some(_) => (text, tr("Forma de onda, BRR, envolvente y automatización. La hora es donde empieza a sonar")),
                     None => (
                         text.color(MUTED),
-                        "El juego enciende este instrumento pero lo corta al instante: en la canción no se oye. Puedes abrirlo y tocarlo igualmente",
+                        tr("El juego enciende este instrumento pero lo corta al instante: en la canción no se oye. Puedes abrirlo y tocarlo igualmente"),
                     ),
                 };
                 if ui.button(text).on_hover_text(tip).clicked() {
@@ -1268,9 +1263,9 @@ impl Editor {
             self.resort();
         }
         self.status = if count == clipboard.len() {
-            format!("{count} notas pegadas con la afinación del banco de destino")
+            trf!("{count} notas pegadas con la afinación del banco de destino", count)
         } else {
-            format!("{count} pegadas · {} omitidas por rango, instrumento o duración", clipboard.len() - count)
+            trf!("{count} pegadas · {} omitidas por rango, instrumento o duración", count, clipboard.len() - count)
         };
     }
 
@@ -1278,16 +1273,12 @@ impl Editor {
         ui.horizontal_wrapped(|ui| {
             let b = *self.budget.get_or_insert_with(|| spcdeck_engine::spc_tools::arrange::memory_budget(&self.base.spc, &self.arr));
             let color = if b.needed > b.available { RED } else { GREEN };
-            ui.add(egui::ProgressBar::new(b.needed as f32 / b.available.max(1) as f32).desired_width(186.).fill(dim(color, 0.52)).text(format!(
-                "\u{f2db}  {:.1} / {:.1} KiB",
-                b.needed as f32 / 1024.,
-                b.available as f32 / 1024.
-            )))
-            .on_hover_text(format!("Espacio contiguo para la secuencia SPC. Compresión · {} bytes ahorrados", b.saved));
+            ui.add(egui::ProgressBar::new(b.needed as f32 / b.available.max(1) as f32).desired_width(186.).fill(dim(color, 0.52)).text(trf!("\u{f2db}  {} / {} KiB", format!("{:.1}", b.needed as f32 / 1024.), format!("{:.1}", b.available as f32 / 1024.))))
+            .on_hover_text(trf!("Espacio contiguo para la secuencia SPC. Compresión · {} bytes ahorrados", b.saved));
             if b.needed > b.available {
-                ui.colored_label(RED, "No cabe en SPC");
+                ui.colored_label(RED, tr("No cabe en SPC"));
             }
-            if ui.button("\u{f56f}  Importar MIDI…").on_hover_text("Revisa las voces y las notas omitidas antes de reemplazar el arreglo").clicked()
+            if ui.button(tr("\u{f56f}  Importar MIDI…")).on_hover_text(tr("Revisa las voces y las notas omitidas antes de reemplazar el arreglo")).clicked()
             {
                 if let Some(path) = rfd::FileDialog::new().add_filter("MIDI", &["mid", "midi"]).pick_file() {
                     if let Err(e) = self.open_midi(&path) {
@@ -1298,17 +1289,17 @@ impl Editor {
             let shortcut = |key| self.midi_preview.is_none() && ui.input(|i| i.modifiers.command && i.key_pressed(key));
             let copy = shortcut(Key::C);
             let paste = shortcut(Key::V);
-            if (ui.button("\u{f0c5}  Copiar").clicked() || copy) && !self.selected.is_empty() {
+            if (ui.button(tr("\u{f0c5}  Copiar")).clicked() || copy) && !self.selected.is_empty() {
                 *clipboard = self.copy_notes();
-                self.status = format!("{} notas copiadas", clipboard.len());
+                self.status = trf!("{} notas copiadas", clipboard.len());
             }
-            if (ui.button("\u{f0ea}  Pegar").on_hover_text("Pega desde el inicio de la vista en el canal elegido o los originales").clicked()
+            if (ui.button(tr("\u{f0ea}  Pegar")).on_hover_text(tr("Pega desde el inicio de la vista en el canal elegido o los originales")).clicked()
                 || paste)
                 && !clipboard.is_empty()
             {
                 self.paste_notes(clipboard);
             }
-            if ui.button("\u{f0c4}  Conservar vista").on_hover_text("Recorta el arreglo a la zona visible. Se puede deshacer.").clicked() {
+            if ui.button(tr("\u{f0c4}  Conservar vista")).on_hover_text(tr("Recorta el arreglo a la zona visible. Se puede deshacer.")).clicked() {
                 let start = self.view_start as u64;
                 let end = start + (self.view_secs as f64 * SR) as u64;
                 self.checkpoint();
@@ -1322,7 +1313,7 @@ impl Editor {
                 self.selected.clear();
                 self.view_start = 0.;
             }
-            if ui.button("\u{f1de}  Instrumento").clicked() {
+            if ui.button(tr("\u{f1de}  Instrumento")).clicked() {
                 let src = self
                     .selected
                     .first()
@@ -1334,12 +1325,12 @@ impl Editor {
                     self.inspector = Some(crate::inspector::Inspector::new(self, s));
                 }
             }
-            if ui.button("\u{f1c1}  Partitura").clicked() {
-                if let Some(p) = rfd::FileDialog::new().add_filter("MusicXML", &["musicxml"]).add_filter("PDF", &["pdf"]).save_file() {
+            if ui.button(tr("\u{f1c1}  Partitura")).clicked() {
+                if let Some(p) = rfd::FileDialog::new().add_filter(tr("MusicXML"), &["musicxml"]).add_filter("PDF", &["pdf"]).save_file() {
                     let mut a = Analysis::from_notes(self.arr.notes.clone(), self.analysis.samples.clone(), self.analysis.tuning_offsets.clone());
                     a.bpm = self.analysis.bpm;
                     self.status = match spcdeck_engine::spc_tools::score::save(&p, &self.base.title(), &a, 0) {
-                        Ok(_) => format!("Guardado · {}", p.display()),
+                        Ok(_) => trf!("Guardado · {}", p.display()),
                         Err(e) => e.to_string(),
                     };
                 }

@@ -6,6 +6,7 @@
 //! sound, and noise for percussion. It is a heuristic: right for typical
 //! instruments, unsure for unusual ones (the confidence says how sure).
 
+use spcdeck_i18n::tr;
 use crate::analysis::NoteEvent;
 use spc_core::brr::DecodedSample;
 use spc_core::SAMPLE_RATE;
@@ -37,36 +38,36 @@ pub enum InstrumentKind {
 impl InstrumentKind {
     pub fn name(self) -> &'static str {
         match self {
-            InstrumentKind::Piano => "Piano",
-            InstrumentKind::Plucked => "Guitarra / pulsado",
-            InstrumentKind::Harp => "Arpa / marimba",
-            InstrumentKind::Bells => "Campanas",
-            InstrumentKind::Organ => "Órgano",
-            InstrumentKind::Strings => "Cuerdas",
-            InstrumentKind::Choir => "Coro / pad",
-            InstrumentKind::Brass => "Metales",
-            InstrumentKind::Flute => "Flauta",
-            InstrumentKind::Clarinet => "Clarinete",
-            InstrumentKind::Reed => "Oboe / madera",
-            InstrumentKind::SynthLead => "Sintetizador",
-            InstrumentKind::Bass => "Bajo",
-            InstrumentKind::Kick => "Bombo",
-            InstrumentKind::Snare => "Caja",
-            InstrumentKind::Tom => "Tom",
-            InstrumentKind::HiHat => "Hi-hat",
-            InstrumentKind::Cymbal => "Platillo",
-            InstrumentKind::Percussion => "Percusión",
+            InstrumentKind::Piano => tr("Piano"),
+            InstrumentKind::Plucked => tr("Guitarra / pulsado"),
+            InstrumentKind::Harp => tr("Arpa / marimba"),
+            InstrumentKind::Bells => tr("Campanas"),
+            InstrumentKind::Organ => tr("Órgano"),
+            InstrumentKind::Strings => tr("Cuerdas"),
+            InstrumentKind::Choir => tr("Coro / pad"),
+            InstrumentKind::Brass => tr("Metales"),
+            InstrumentKind::Flute => tr("Flauta"),
+            InstrumentKind::Clarinet => tr("Clarinete"),
+            InstrumentKind::Reed => tr("Oboe / madera"),
+            InstrumentKind::SynthLead => tr("Sintetizador"),
+            InstrumentKind::Bass => tr("Bajo"),
+            InstrumentKind::Kick => tr("Bombo"),
+            InstrumentKind::Snare => tr("Caja"),
+            InstrumentKind::Tom => tr("Tom"),
+            InstrumentKind::HiHat => tr("Hi-hat"),
+            InstrumentKind::Cymbal => tr("Platillo"),
+            InstrumentKind::Percussion => tr("Percusión"),
         }
     }
 
     /// Name that fits in narrow places (at most 9 characters).
     pub fn short_name(self) -> &'static str {
         match self {
-            InstrumentKind::Plucked => "Guitarra",
-            InstrumentKind::Harp => "Arpa",
-            InstrumentKind::Choir => "Coro/pad",
-            InstrumentKind::SynthLead => "Sinte",
-            InstrumentKind::Reed => "Oboe",
+            InstrumentKind::Plucked => tr("Guitarra"),
+            InstrumentKind::Harp => tr("Arpa"),
+            InstrumentKind::Choir => tr("Coro/pad"),
+            InstrumentKind::SynthLead => tr("Sinte"),
+            InstrumentKind::Reed => tr("Oboe"),
             k => k.name(),
         }
     }

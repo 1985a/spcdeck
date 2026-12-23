@@ -1,4 +1,5 @@
 //! Self-contained projects. A project never needs a working SPC export to save.
+use spcdeck_i18n::{tr, trf};
 use crate::{
     app::{DeckApp, Tab},
     drafts::{self, Draft},
@@ -50,7 +51,7 @@ impl Project {
         self.validate()?;
         let data = serde_json::to_vec(self).map_err(|e| e.to_string())?;
         if data.len() > 96 * 1024 * 1024 {
-            return Err("Proyecto mayor de 96 MiB".into());
+            return Err(tr("Proyecto mayor de 96 MiB").into());
         }
         let tmp = path.with_extension(format!("spcdeck.{}.tmp", std::process::id()));
         use std::io::Write;
@@ -65,7 +66,7 @@ impl Project {
     }
     fn read(path: &Path) -> Result<Self, String> {
         if fs::metadata(path).map_err(|e| e.to_string())?.len() > 96 * 1024 * 1024 {
-            return Err("Proyecto demasiado grande".into());
+            return Err(tr("Proyecto demasiado grande").into());
         }
         let p: Self =
             serde_json::from_reader(std::io::BufReader::new(fs::File::open(path).map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
@@ -92,7 +93,7 @@ impl Project {
                 .chain(p.analysis.notes.iter())
                 .any(|n| n.voice >= 8 || n.start > n.end || n.end > 32000 * 7201 || n.pitch > 0x3fff || n.drum_key.is_some_and(|key| key > 127))
         {
-            return Err("Versión o datos de proyecto no válidos".into());
+            return Err(tr("Versión o datos de proyecto no válidos").into());
         }
         SpcFile::parse(&p.bank).map_err(|e| e.to_string())?;
         if let Some(bank) = &p.original_bank {
@@ -107,15 +108,15 @@ type Bank = (Arc<Song>, Arc<Analysis>);
 fn read_bank(path: PathBuf, cancelled: impl Fn() -> bool) -> Result<Bank, String> {
     use spcdeck_engine::playlist::{load_source, Source};
     if fs::metadata(&path).map_err(|e| e.to_string())?.len() > 1024 * 1024 {
-        return Err("El banco SPC supera 1 MiB".into());
+        return Err(tr("El banco SPC supera 1 MiB").into());
     }
     let mut song = load_source(&Source::File(path))?;
     let a = spc_tools::analyze_with_progress(&song.spc, &Default::default(), &mut |_| !cancelled());
     if !a.complete || !a.notes.iter().any(|n| n.keyed) {
-        return Err("No se encontraron instrumentos en este SPC".into());
+        return Err(tr("No se encontraron instrumentos en este SPC").into());
     }
     song.path = None;
-    song.display_name = format!("Composición · {}", song.title());
+    song.display_name = trf!("Composición · {}", song.title());
     song.spc.tags.title = song.display_name.clone();
     Ok((Arc::new(song), Arc::new(a)))
 }
@@ -168,37 +169,37 @@ impl Projects {
 impl DeckApp {
     fn save_document(&mut self, save_as: bool) -> bool {
         let Some(ed) = self.editor.as_ref() else {
-            self.flash("Abre una canción en Estudio");
+            self.flash(tr("Abre una canción en Estudio"));
             return false;
         };
         let path = match self.work.projects.current.clone().filter(|_| !save_as) {
             Some(p) => p,
             None => {
-                let Some(p) = rfd::FileDialog::new().add_filter("Proyecto SPC Deck", &["spcdeck"]).set_file_name("arreglo.spcdeck").save_file()
+                let Some(p) = rfd::FileDialog::new().add_filter(tr("Proyecto SPC Deck"), &["spcdeck"]).set_file_name("arreglo.spcdeck").save_file()
                 else {
                     return false;
                 };
                 if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("spcdeck")) {
-                    self.flash("Usa la extensión .spcdeck");
+                    self.flash(tr("Usa la extensión .spcdeck"));
                     return false;
                 }
                 p
             }
         };
         if drafts::is_draft(&path) {
-            self.flash("Elige un nombre fuera de los borradores automáticos");
+            self.flash(tr("Elige un nombre fuera de los borradores automáticos"));
             return false;
         }
         match Project::capture(ed).write(&path) {
             Ok(()) => {
                 self.editor.as_mut().unwrap().modified = false;
-                self.flash(format!("Guardado en {}", path.display()));
+                self.flash(trf!("Guardado en {}", path.display()));
                 self.work.projects.current = Some(path);
                 self.clear_draft();
                 true
             }
             Err(e) => {
-                self.flash(format!("No se pudo guardar · {e}"));
+                self.flash(trf!("No se pudo guardar · {e}", e));
                 false
             }
         }
@@ -206,7 +207,7 @@ impl DeckApp {
     fn clear_draft(&mut self) {
         if let Some(d) = self.work.projects.draft.take() {
             if let Err(e) = d.discard() {
-                self.flash(format!("No se pudo retirar el borrador · {e}"));
+                self.flash(trf!("No se pudo retirar el borrador · {e}", e));
             }
         }
         self.work.projects.recover = false;
@@ -222,15 +223,15 @@ impl DeckApp {
                 return Ok(());
             }
             Intent::Current => {
-                let a = self.engine.analysis.clone().filter(|a| a.complete).ok_or("Análisis en curso")?;
-                Editor::new(self.engine.song.clone().ok_or("No hay canción")?, a)
+                let a = self.engine.analysis.clone().filter(|a| a.complete).ok_or(tr("Análisis en curso"))?;
+                Editor::new(self.engine.song.clone().ok_or(tr("No hay canción"))?, a)
             }
             Intent::New | Intent::Bank(_) => {
                 let (song, a) = if let Intent::Bank(bank) = intent {
                     bank
                 } else {
                     let mut spc = spcdeck_engine::spc_core::demo::demo_spc();
-                    spc.tags.title = "Nueva composición".into();
+                    spc.tags.title = tr("Nueva composición").into();
                     let song = Arc::new(Song { path: None, display_name: spc.tags.title.clone(), spc });
                     let a = Arc::new(spc_tools::analyze(&song.spc, &Default::default()));
                     (song, a)
@@ -238,7 +239,7 @@ impl DeckApp {
                 let mut editor = Editor::new(song, a);
                 editor.arr.notes.clear();
                 editor.arr.end = 32000 * 16;
-                editor.status = "Elige un instrumento para dibujar notas o importa un MIDI".into();
+                editor.status = tr("Elige un instrumento para dibujar notas o importa un MIDI").into();
                 editor.arr.loop_start = None;
                 editor.modified = true;
                 editor
@@ -289,40 +290,40 @@ impl DeckApp {
         }
     }
     pub fn project_menu(&mut self, ui: &mut egui::Ui) {
-        ui.menu_button("\u{f0c7}  Proyecto", |ui| {
+        ui.menu_button(tr("\u{f0c7}  Proyecto"), |ui| {
             if ui
-                .button("\u{f51f}  Nuevo con banco de un SPC…")
-                .on_hover_text("Crea un arreglo vacío con las muestras y la afinación del archivo elegido")
+                .button(tr("\u{f51f}  Nuevo con banco de un SPC…"))
+                .on_hover_text(tr("Crea un arreglo vacío con las muestras y la afinación del archivo elegido"))
                 .clicked()
             {
                 ui.close();
-                if let Some(p) = rfd::FileDialog::new().add_filter("Banco de instrumentos SPC", &["spc"]).pick_file() {
+                if let Some(p) = rfd::FileDialog::new().add_filter(tr("Banco de instrumentos SPC"), &["spc"]).pick_file() {
                     self.work.projects.start_bank(p);
                 }
             }
-            if ui.button("\u{f15b}  Nuevo con instrumentos de demo").clicked() {
+            if ui.button(tr("\u{f15b}  Nuevo con instrumentos de demo")).clicked() {
                 ui.close();
                 self.intent(Intent::New);
             }
-            if ui.button("\u{f07c}  Abrir proyecto…").clicked() {
+            if ui.button(tr("\u{f07c}  Abrir proyecto…")).clicked() {
                 ui.close();
-                if let Some(p) = rfd::FileDialog::new().add_filter("SPC Deck", &["spcdeck"]).pick_file() {
+                if let Some(p) = rfd::FileDialog::new().add_filter(tr("SPC Deck"), &["spcdeck"]).pick_file() {
                     self.intent(Intent::Open(p));
                 }
             }
-            if ui.button("\u{f0c7}  Guardar     Ctrl+S").clicked() {
+            if ui.button(tr("\u{f0c7}  Guardar     Ctrl+S")).clicked() {
                 ui.close();
                 self.save_document(false);
             }
-            if ui.button("\u{f56e}  Guardar como…").clicked() {
+            if ui.button(tr("\u{f56e}  Guardar como…")).clicked() {
                 ui.close();
                 self.save_document(true);
             }
-            if ui.button("\u{f1da}  Recuperar borradores…").clicked() {
+            if ui.button(tr("\u{f1da}  Recuperar borradores…")).clicked() {
                 ui.close();
                 self.work.projects.find_drafts();
                 if !self.work.projects.recover {
-                    self.flash("No hay borradores pendientes de recuperar");
+                    self.flash(tr("No hay borradores pendientes de recuperar"));
                 }
             }
         });
@@ -351,15 +352,15 @@ impl DeckApp {
             self.work.projects.last_save = Some(Instant::now());
             let project = Project::capture(self.editor.as_ref().unwrap());
             if let Err(e) = self.work.projects.autosave(&project) {
-                self.flash(format!("Error en autoguardado · {e}"));
+                self.flash(trf!("Error en autoguardado · {e}", e));
             }
         }
         if let Some((rx, cancel)) = &self.work.projects.loading {
             let response = egui::Modal::new(egui::Id::unique("read-bank")).show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Analizando instrumentos del SPC…");
-                    ui.button("Cancelar").clicked()
+                    ui.label(tr("Analizando instrumentos del SPC…"));
+                    ui.button(tr("Cancelar")).clicked()
                 })
                 .inner
             });
@@ -374,7 +375,7 @@ impl DeckApp {
                 match result {
                     Ok(Ok(bank)) => self.intent(Intent::Bank(bank)),
                     Ok(Err(e)) => self.flash(e),
-                    Err(_) => self.flash("Se interrumpió la lectura del banco"),
+                    Err(_) => self.flash(tr("Se interrumpió la lectura del banco")),
                 }
             }
             return;
@@ -384,32 +385,32 @@ impl DeckApp {
             let mut later = false;
             egui::Modal::new(egui::Id::unique("recover")).show(ctx, |ui| {
                 ui.set_width(460.);
-                ui.heading("\u{f1da}  Borradores recuperables");
-                ui.weak("Al recuperar uno, los demás siguen disponibles en Proyecto.");
+                ui.heading(tr("\u{f1da}  Borradores recuperables"));
+                ui.weak(tr("Al recuperar uno, los demás siguen disponibles en Proyecto."));
                 egui::ScrollArea::vertical().max_height(320.).show(ui, |ui| {
                     for draft in &self.work.projects.candidates {
                         ui.separator();
                         ui.strong(&draft.title);
                         ui.horizontal(|ui| {
                             ui.weak(&draft.date);
-                            if ui.button("\u{f07c}  Recuperar").clicked() {
+                            if ui.button(tr("\u{f07c}  Recuperar")).clicked() {
                                 choice = Some((draft.path.clone(), true));
                             }
                             let confirm = &mut self.work.projects.confirm_discard;
                             if confirm.as_ref() == Some(&draft.path) {
-                                if ui.button(egui::RichText::new("Eliminar").color(crate::theme::RED)).clicked() {
+                                if ui.button(egui::RichText::new(tr("Eliminar")).color(crate::theme::RED)).clicked() {
                                     choice = Some((draft.path.clone(), false));
                                 }
-                                if ui.button("Cancelar").clicked() {
+                                if ui.button(tr("Cancelar")).clicked() {
                                     *confirm = None;
                                 }
-                            } else if ui.button("\u{f2ed}  Descartar").clicked() {
+                            } else if ui.button(tr("\u{f2ed}  Descartar")).clicked() {
                                 *confirm = Some(draft.path.clone());
                             }
                         });
                     }
                 });
-                if ui.button("Más tarde").clicked() {
+                if ui.button(tr("Más tarde")).clicked() {
                     later = true;
                 }
             });
@@ -431,18 +432,18 @@ impl DeckApp {
         }
         if self.work.projects.pending.is_some() {
             egui::Modal::new(egui::Id::unique("changes")).show(ctx, |ui| {
-                ui.heading("Hay cambios en el proyecto");
-                ui.label("Guarda el proyecto para conservar las notas y los instrumentos.");
+                ui.heading(tr("Hay cambios en el proyecto"));
+                ui.label(tr("Guarda el proyecto para conservar las notas y los instrumentos."));
                 ui.horizontal(|ui| {
-                    let save = ui.button("\u{f0c7}  Guardar").clicked();
-                    let discard = ui.button("Descartar").clicked();
+                    let save = ui.button(tr("\u{f0c7}  Guardar")).clicked();
+                    let discard = ui.button(tr("Descartar")).clicked();
                     if discard || (save && self.save_document(false)) {
                         let action = self.work.projects.pending.take().unwrap();
                         if let Err(e) = self.perform(action) {
                             self.flash(e);
                         }
                     }
-                    if ui.button("Cancelar").clicked() {
+                    if ui.button(tr("Cancelar")).clicked() {
                         self.work.projects.pending = None;
                     }
                 });

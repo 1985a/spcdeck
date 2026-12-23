@@ -12,6 +12,7 @@ mpris = ["dep:souvlaki"]
 midi = ["dep:midir"]
 
 [dependencies]
+spcdeck-i18n.workspace = true
 parking_lot = "0.13"
 spc-core.workspace = true
 spc-tools = { workspace = true, features = ["serde"] }

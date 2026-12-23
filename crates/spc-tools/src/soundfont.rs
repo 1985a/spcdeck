@@ -2,6 +2,7 @@
 //! and SFZ files, with root key, fine tuning, loop and an approximation of
 //! the SNES envelope (ADSR or GAIN) the song uses for each sample.
 
+use spcdeck_i18n::tr;
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -216,7 +217,7 @@ pub fn sf2_bytes(bank_name: &str, comment: &str, instruments: &[Instrument]) -> 
             chunk(b"isng", &zstr("EMU8000")),
             chunk(b"INAM", &zstr(bank_name)),
             chunk(b"ICMT", &zstr(comment)),
-            chunk(b"ISFT", &zstr("SPC Deck")),
+            chunk(b"ISFT", &zstr(tr("SPC Deck"))),
         ],
     );
     let mut smpl = Vec::new();
@@ -339,7 +340,7 @@ pub fn sfz_text(ins: &Instrument, sample: &str) -> String {
         ins.cents
     );
     match ins.loop_start.filter(|&ls| ls + 1 < ins.pcm.len()) {
-        Some(ls) => s.push_str(&format!("loop_mode=loop_continuous\nloop_start={}\nloop_end={}\n", ls, ins.pcm.len() - 1)),
+        Some(ls) => s.push_str(&format!("loop_mode=loop_continuous\nloop_start={ls}\nloop_end={}\n", ins.pcm.len() - 1)),
         None => s.push_str("loop_mode=no_loop\n"),
     }
     s

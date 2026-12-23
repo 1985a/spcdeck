@@ -1,5 +1,6 @@
 //! High-level controller shared by the terminal and graphical interfaces.
 
+use spcdeck_i18n::{tr, trf};
 use crate::cache;
 use crate::live::LiveNotes;
 use crate::player::{PlaybackPlan, PlaybackSettings, Player, Song, VisState};
@@ -99,17 +100,17 @@ impl Engine {
             match crate::audio::AudioOutput::open(player, vis) {
                 Ok(out) => {
                     e.output_rate = out.sample_rate;
-                    e.status = format!("Audio: {} · {} Hz", out.device_name, out.sample_rate);
+                    e.status = trf!("Audio: {} · {} Hz", out.device_name, out.sample_rate);
                     e.audio = Some(out);
                 }
                 Err(err) => e.audio_error = Some(err),
             }
             #[cfg(not(feature = "audio"))]
             {
-                e.audio_error = Some("compilado sin soporte de audio".into());
+                e.audio_error = Some(tr("compilado sin soporte de audio").into());
             }
         } else {
-            e.status = "Sin audio (modo silencioso)".into();
+            e.status = tr("Sin audio (modo silencioso)").into();
         }
         e
     }
@@ -118,7 +119,7 @@ impl Engine {
     pub fn choose_audio(&mut self, device: &str, buffer: u32) -> Result<(), String> {
         let audio = crate::audio::AudioOutput::prepare(self.player.clone(), self.vis.clone(), device, buffer)?;
         self.output_rate = audio.sample_rate;
-        self.status = format!("{} · {} Hz", audio.device_name, audio.sample_rate);
+        self.status = trf!("{} · {} Hz", audio.device_name, audio.sample_rate);
         drop(self.audio.take());
         audio.activate();
         self.audio = Some(audio);
@@ -227,7 +228,7 @@ impl Engine {
         self.song_id += 1;
         let id = self.song_id;
         self.current_id.store(id, Ordering::SeqCst);
-        self.status = format!("Reproduciendo: {}", song.title());
+        self.status = trf!("Reproduciendo: {}", song.title());
         self.song_key = cache::song_key(&song.spc);
         // Already analyzed before: instant.
         if let Some(a) = cache::load(self.song_key) {
@@ -298,14 +299,14 @@ impl Engine {
     /// Write new tags for the current song, to its own file (`dest = None`) or to
     /// a new file. Playback continues; the list shows the new names.
     pub fn save_tags(&mut self, tags: &Tags, dest: Option<&Path>) -> Result<PathBuf, String> {
-        let idx = self.playlist.current.ok_or("no hay canción")?;
+        let idx = self.playlist.current.ok_or(tr("no hay canción"))?;
         let source = self.playlist.items[idx].source.clone();
         let original = source_bytes(&source)?;
         let data = SpcFile::rewrite_tags(&original, tags).map_err(|e| e.to_string())?;
         let target = match (dest, &source) {
             (Some(d), _) => d.to_path_buf(),
             (None, Source::File(p)) => p.clone(),
-            (None, _) => return Err("esta canción está dentro de un .zip o en memoria: usa «Guardar como»".into()),
+            (None, _) => return Err(tr("esta canción está dentro de un .zip o en memoria: usa «Guardar como»").into()),
         };
         let tmp = target.with_extension("spc.tmp");
         std::fs::write(&tmp, &data).map_err(|e| format!("{}: {e}", tmp.display()))?;
@@ -578,7 +579,7 @@ impl Engine {
                 match meta {
                     Ok(m) => it.apply_meta(m),
                     Err(_) => {
-                        it.title = format!("[no es SPC] {}", it.title);
+                        it.title = trf!("[no es SPC] {}", it.title);
                         it.loaded = true;
                     }
                 }

@@ -1,6 +1,7 @@
 //! "Aprender" view: falling notes over a big labelled keyboard, plus a grand staff
 //! with the notes sounding now and the ones coming next.
 
+use spcdeck_i18n::{tr, trf};
 use super::draw::{panel, put, ACCENT, BG, DIM, FAINT, FG, KEY_BLACK, KEY_WHITE, YELLOW};
 use super::{App, CH_COLORS};
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -68,15 +69,15 @@ pub fn melody_voice(a: &Analysis) -> Option<u8> {
 
 pub fn draw_learn(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
     let focus_txt = match app.focus {
-        Some(v) => format!("canal {}", v + 1),
-        None => "todos los canales".into(),
+        Some(v) => trf!("canal {}", v + 1),
+        None => tr("todos los canales").into(),
     };
     let pr = &app.practice;
     let practising = pr.mode != spcdeck_engine::practice::PracticeMode::Off;
     let title = if practising {
-        format!("Aprender · {focus_txt} · práctica: {}  [k] modo · [o] octava · [K] silenciar tu voz · [espacio] saltar nota", pr.mode.name())
+        trf!("Aprender · {focus_txt} · práctica: {}  [k] modo · [o] octava · [K] silenciar tu voz · [espacio] saltar nota", focus_txt, pr.mode.name())
     } else {
-        format!("Aprender · {focus_txt}  [, .] cambia canal · [k] practicar · [N] notación · [{{ }}] tempo")
+        trf!("Aprender · {focus_txt}  [, .] cambia canal · [k] practicar · [N] notación · [{{ }}] tempo", focus_txt)
     };
     let block = panel(&title);
     let mut inner = block.inner(area);
@@ -89,25 +90,25 @@ pub fn draw_learn(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
         spans.push(Span::styled(
             match app.midi.connected() {
                 Some(n) => format!(" MIDI: {}  ", n.split(':').next().unwrap_or(n)),
-                None => " MIDI: conecta un teclado (se detecta solo)  ".to_string(),
+                None => tr(" MIDI: conecta un teclado (se detecta solo)  ").to_string(),
             },
             Style::new().fg(DIM),
         ));
         if practising {
-            spans.push(Span::styled(format!("Aciertos {}  Fallos {}  ", s.hits, s.wrong + s.missed), Style::new().fg(FG)));
+            spans.push(Span::styled(trf!("Aciertos {}  Fallos {}  ", s.hits, s.wrong + s.missed), Style::new().fg(FG)));
             if let Some(a) = s.accuracy() {
-                spans.push(Span::styled(format!("Precisión {a:.0} %  "), Style::new().fg(FG)));
+                spans.push(Span::styled(trf!("Precisión {a} %  ", a = format!("{:.0}", a)), Style::new().fg(FG)));
             }
-            spans.push(Span::styled(format!("Racha {} (mejor {})  ", s.streak, s.best_streak), Style::new().fg(DIM)));
+            spans.push(Span::styled(trf!("Racha {} (mejor {})  ", s.streak, s.best_streak), Style::new().fg(DIM)));
             if let Some(ms) = s.mean_timing_ms().filter(|_| pr.mode == spcdeck_engine::practice::PracticeMode::Rhythm) {
-                spans.push(Span::styled(format!("Ritmo ±{ms:.0} ms  "), Style::new().fg(DIM)));
+                spans.push(Span::styled(trf!("Ritmo ±{ms} ms  ", ms = format!("{:.0}", ms)), Style::new().fg(DIM)));
             }
             if pr.waiting() && !pr.due().is_empty() {
                 let names: Vec<String> = pr.due().iter().map(|&k| note_name(k, app.notation)).collect();
-                spans.push(Span::styled(format!("Toca: {}", names.join(" + ")), Style::new().fg(YELLOW).add_modifier(Modifier::BOLD)));
+                spans.push(Span::styled(trf!("Toca: {}", names.join(" + ")), Style::new().fg(YELLOW).add_modifier(Modifier::BOLD)));
             }
         } else {
-            spans.push(Span::styled("[k] para practicar con un teclado MIDI: Esperar notas o Ritmo", Style::new().fg(DIM)));
+            spans.push(Span::styled(tr("[k] para practicar con un teclado MIDI: Esperar notas o Ritmo"), Style::new().fg(DIM)));
         }
         f.render_widget(ratatui::widgets::Paragraph::new(ratatui::text::Line::from(spans)), Rect { height: 1, ..inner });
         inner = Rect { y: inner.y + 1, height: inner.height - 1, ..inner };
@@ -119,7 +120,7 @@ pub fn draw_learn(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
     // Whole-song analysis for the keyboard range, live timeline for the notes.
     let ana = e.analysis.clone().or_else(|| e.timeline.clone());
     let tl = e.timeline.clone();
-    let tr = e.settings.pitch_semitones;
+    let semis = e.settings.pitch_semitones;
     let voices = focus_voices(app);
 
     // Keyboard size and range.
@@ -128,7 +129,7 @@ pub fn draw_learn(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
     let (mut lo, mut hi) = (48, 48 + octaves * 12);
     if let Some(a) = &ana {
         let range = |vs: &[u8]| -> Option<(i32, i32)> {
-            let ns: Vec<i32> = a.notes.iter().filter(|n| vs.contains(&n.voice) && !a.is_percussive(n)).map(|n| a.note_number(n) + tr).collect();
+            let ns: Vec<i32> = a.notes.iter().filter(|n| vs.contains(&n.voice) && !a.is_percussive(n)).map(|n| a.note_number(n) + semis).collect();
             Some((*ns.iter().min()?, *ns.iter().max()?))
         };
         // Follow the selected channels; if they span too much, centre on the melody.
@@ -181,7 +182,7 @@ pub fn draw_learn(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
         if voice_is_percussive(info, ana.as_deref()) || info.env == 0 {
             continue;
         }
-        if let Some(m) = voice_note(info, ana.as_deref(), tr) {
+        if let Some(m) = voice_note(info, ana.as_deref(), semis) {
             pressed.push((m.round() as i32, CH_COLORS[*v as usize], info.releasing));
         }
     }
@@ -222,7 +223,7 @@ pub fn draw_learn(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
                 if !voices.contains(&n.voice) || a.is_percussive(n) {
                     continue;
                 }
-                let key = a.note_number(n) + tr;
+                let key = a.note_number(n) + semis;
                 if key < lo || key >= hi {
                     continue;
                 }
@@ -254,7 +255,7 @@ pub fn draw_learn(f: &mut Frame, app: &App, vis: &VisState, area: Rect) {
                 }
             }
         } else {
-            buf.set_string(x0 + 2, fall_top + fall_h / 2, "Cargando…", Style::new().fg(DIM));
+            buf.set_string(x0 + 2, fall_top + fall_h / 2, tr("Cargando…"), Style::new().fg(DIM));
         }
     }
     // "Now" line.
@@ -306,7 +307,7 @@ fn draw_side(f: &mut Frame, app: &App, vis: &VisState, ana: Option<&Analysis>, t
     let buf = f.buffer_mut();
     let x = area.x + 1;
     let mut y = area.y;
-    buf.set_string(x, y, "Ahora", Style::new().fg(DIM));
+    buf.set_string(x, y, tr("Ahora"), Style::new().fg(DIM));
     y += 1;
     let mut cx = x;
     if pressed.is_empty() {
@@ -337,7 +338,7 @@ fn draw_side(f: &mut Frame, app: &App, vis: &VisState, ana: Option<&Analysis>, t
         list.sort_by_key(|x| x.0);
         upcoming = list.into_iter().map(|x| x.1).take(12).collect();
     }
-    let who = follow.map(|v| format!("Siguientes (canal {})", v + 1)).unwrap_or("Siguientes".into());
+    let who = follow.map(|v| trf!("Siguientes (canal {})", v + 1)).unwrap_or(tr("Siguientes").into());
     buf.set_string(x, y, who, Style::new().fg(DIM));
     y += 1;
     let col = follow.map(|v| CH_COLORS[v as usize]).unwrap_or(FG);
@@ -367,14 +368,14 @@ fn draw_side(f: &mut Frame, app: &App, vis: &VisState, ana: Option<&Analysis>, t
         let top = y + 1;
         let width = area.width.saturating_sub(2);
         let row_of = move |p: i32| top + (span - p.clamp(-span, span)) as u16;
-        buf.set_string(x, y, "Pentagrama", Style::new().fg(DIM));
+        buf.set_string(x, y, tr("Pentagrama"), Style::new().fg(DIM));
         for p in [10, 8, 6, 4, 2, -2, -4, -6, -8, -10] {
             for c in 0..width {
                 put(buf, x + c, row_of(p), "─", Color::Rgb(90, 95, 110), None);
             }
         }
-        buf.set_string(x, row_of(4), "Sol", Style::new().fg(DIM));
-        buf.set_string(x, row_of(-4), "Fa", Style::new().fg(DIM));
+        buf.set_string(x, row_of(4), tr("Sol"), Style::new().fg(DIM));
+        buf.set_string(x, row_of(-4), tr("Fa"), Style::new().fg(DIM));
         let draw_note = |n: i32, col: Color, cx: u16, buf: &mut ratatui::buffer::Buffer| {
             let (p, sharp) = staff_position(n);
             // Ledger lines.
@@ -410,6 +411,6 @@ fn draw_side(f: &mut Frame, app: &App, vis: &VisState, ana: Option<&Analysis>, t
     }
     let s = &app.engine.settings;
     if y < area.y + area.height {
-        buf.set_string(x, y, format!("Tempo de práctica {:.0}%", s.tempo * 100.0), Style::new().fg(if (s.tempo - 1.0).abs() > 1e-6 { YELLOW } else { DIM }));
+        buf.set_string(x, y, trf!("Tempo de práctica {}%", format!("{:.0}", s.tempo * 100.0)), Style::new().fg(if (s.tempo - 1.0).abs() > 1e-6 { YELLOW } else { DIM }));
     }
 }

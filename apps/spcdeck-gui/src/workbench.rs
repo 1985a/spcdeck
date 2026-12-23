@@ -1,3 +1,4 @@
+use spcdeck_i18n::{tr, trf};
 use crate::{
     app::{DeckApp, Tab},
     project::Projects,
@@ -12,7 +13,10 @@ pub struct Workbench {
     pub projects: Projects,
     pub sort: usize,
     pub fullscreen: bool,
-    preferences: bool,
+    pub(crate) preferences: bool,
+    /// Language chosen in Preferences ("es", "en", "auto"); starts as
+    /// SPCDECK_LANG when set, else the saved setting.
+    language: Option<String>,
     devices: Vec<String>,
     device: String,
     buffer: u32,
@@ -46,50 +50,50 @@ impl DeckApp {
                 ctx.load_texture("spcdeck", egui::ColorImage::from_rgba_unmultiplied([256, 256], img.as_raw()), egui::TextureOptions::LINEAR)
             });
             ui.image((texture.id(), vec2(36., 36.)));
-            ui.label(RichText::new("SPC Deck").size(21.).strong().color(TEXT));
+            ui.label(RichText::new(tr("SPC Deck")).size(21.).strong().color(TEXT));
             if !compact {
                 ui.label(RichText::new(env!("CARGO_PKG_VERSION")).monospace().size(12.).color(accent));
                 ui.separator();
                 ui.label(
                     RichText::new(if self.engine.has_audio() {
-                        format!("\u{f025}   {} Hz", self.engine.output_rate)
+                        trf!("\u{f025}   {} Hz", self.engine.output_rate)
                     } else {
-                        "\u{f026}   Sin audio".into()
+                        tr("\u{f026}   Sin audio").into()
                     })
                     .color(MUTED),
                 );
             }
             if self.editor.as_ref().is_some_and(|e| e.modified) {
-                ui.colored_label(YELLOW, "\u{f111}  Sin guardar");
+                ui.colored_label(YELLOW, tr("\u{f111}  Sin guardar"));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let toggle = if self.work.fullscreen { "\u{f066}" } else { "\u{f065}" };
-                if ui.button(toggle).on_hover_text("Pantalla completa · F11").clicked() {
+                if ui.button(toggle).on_hover_text(tr("Pantalla completa · F11")).clicked() {
                     self.fullscreen(&ctx);
                 }
-                if ui.button("\u{f013}").on_hover_text("Salida, búfer y apariencia").clicked() {
+                if ui.button("\u{f013}").on_hover_text(tr("Salida, búfer y apariencia")).clicked() {
                     self.work.device = self.cfg.device.clone();
                     self.work.buffer = self.cfg.buffer;
                     self.work.devices = spcdeck_engine::audio::devices();
                     self.work.preferences = true;
                 }
-                if ui.selectable_label(self.cfg.show_dsp, "\u{f1de}  DSP").on_hover_text("Panel de sonido").clicked() {
+                if ui.selectable_label(self.cfg.show_dsp, "\u{f1de}  DSP").on_hover_text(tr("Panel de sonido")).clicked() {
                     self.cfg.show_dsp = !self.cfg.show_dsp;
                 }
-                if ui.selectable_label(self.cfg.show_list, "\u{f03a}  Biblioteca").clicked() {
+                if ui.selectable_label(self.cfg.show_list, tr("\u{f03a}  Biblioteca")).clicked() {
                     self.cfg.show_list = !self.cfg.show_list;
                 }
                 ui.separator();
-                if ui.button(if self.notation == Notation::Latin { "Do Re Mi" } else { "C D E" }).clicked() {
+                if ui.button(if self.notation == Notation::Latin { tr("Do Re Mi") } else { "C D E" }).clicked() {
                     self.notation = self.notation.toggle();
                 }
                 self.project_menu(ui);
-                if ui.button("\u{f07b}  Carpeta").clicked() {
+                if ui.button(tr("\u{f07b}  Carpeta")).clicked() {
                     self.open_folder();
                 }
                 if ui
-                    .add(egui::Button::new(RichText::new("\u{f07c}  Abrir").color(BG).strong()).fill(accent))
-                    .on_hover_text("SPC, proyecto .spcdeck, ZIP, RSN o 7z")
+                    .add(egui::Button::new(RichText::new(tr("\u{f07c}  Abrir")).color(BG).strong()).fill(accent))
+                    .on_hover_text(tr("SPC, proyecto .spcdeck, ZIP, RSN o 7z"))
                     .clicked()
                 {
                     self.open_files();
@@ -98,34 +102,44 @@ impl DeckApp {
         });
         if self.work.preferences {
             let mut open = true;
-            egui::Window::new("\u{f013}  Preferencias").open(&mut open).resizable(false).show(&ctx, |ui| {
-                ui.label("\u{f025}  Dispositivo de salida");
+            egui::Window::new(tr("\u{f013}  Preferencias")).open(&mut open).resizable(false).show(&ctx, |ui| {
+                ui.label(tr("\u{f1ab}  Idioma"));
+                ui.horizontal(|ui| {
+                    let saved = self.cfg.language.clone();
+                    let chosen = self.work.language.get_or_insert_with(|| std::env::var("SPCDECK_LANG").unwrap_or(saved));
+                    for (code, name) in [("es", "Español"), ("en", "English"), ("auto", tr("Del sistema"))] {
+                        if ui.selectable_label(chosen == code, name).clicked() {
+                            *chosen = code.into();
+                            self.cfg.language = code.into();
+                            spcdeck_i18n::set_language(spcdeck_i18n::pick(code, |n| std::env::var(n).ok()));
+                        }
+                    }
+                });
+                ui.separator();
+                ui.label(tr("\u{f025}  Dispositivo de salida"));
                 let device = &mut self.work.device;
                 egui::ComboBox::from_id_salt("output")
                     .width(350.)
-                    .selected_text(if device.is_empty() { "Predeterminado" } else { device.as_str() })
+                    .selected_text(if device.is_empty() { tr("Predeterminado") } else { device.as_str() })
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(device, String::new(), "Predeterminado");
+                        ui.selectable_value(device, String::new(), tr("Predeterminado"));
                         for d in &self.work.devices {
                             ui.selectable_value(device, d.clone(), d);
                         }
                     });
-                ui.label("Búfer de audio · muestras");
+                ui.label(tr("Búfer de audio · muestras"));
                 ui.horizontal(|ui| {
                     for n in [0, 64, 128, 256, 512, 1024, 2048, 4096] {
-                        ui.selectable_value(&mut self.work.buffer, n, if n == 0 { "Auto".into() } else { n.to_string() });
+                        ui.selectable_value(&mut self.work.buffer, n, if n == 0 { tr("Auto").into() } else { n.to_string() });
                     }
                 });
                 if self.work.buffer > 0 {
-                    ui.weak(format!(
-                        "Duración solicitada por bloque · {:.1} ms. Si el dispositivo la rechaza, se usa Auto.",
-                        self.work.buffer as f64 * 1000. / self.engine.output_rate as f64
-                    ));
+                    ui.weak(trf!("Duración solicitada por bloque · {} ms. Si el dispositivo la rechaza, se usa Auto.", format!("{:.1}", self.work.buffer as f64 * 1000. / self.engine.output_rate as f64)));
                 }
                 if let Some(desc)=self.engine.audio_description(){
-                    ui.weak(desc).on_hover_text("Recuperados indica que la interfaz y el audio coincidieron y el bloque salió completo. Omitidos cuenta silencios por bloqueo. Fuera de plazo cuenta bloques que tardaron más que su duración.");
+                    ui.weak(desc).on_hover_text(tr("Recuperados indica que la interfaz y el audio coincidieron y el bloque salió completo. Omitidos cuenta silencios por bloqueo. Fuera de plazo cuenta bloques que tardaron más que su duración."));
                 }
-                if ui.button("\u{f028}  Aplicar salida").clicked() {
+                if ui.button(tr("\u{f028}  Aplicar salida")).clicked() {
                     match self.engine.choose_audio(&self.work.device, self.work.buffer) {
                         Ok(()) => {
                             self.cfg.device = self.work.device.clone();
@@ -136,9 +150,9 @@ impl DeckApp {
                     }
                 }
                 ui.separator();
-                ui.label("\u{f53f}  Tema");
+                ui.label(tr("\u{f53f}  Tema"));
                 ui.horizontal(|ui| {
-                    for (i, name) in ["Océano", "Menta", "Ámbar", "Lavanda"].iter().enumerate() {
+                    for (i, name) in [tr("Océano"), tr("Menta"), tr("Ámbar"), tr("Lavanda")].iter().enumerate() {
                         if ui.selectable_label(i == self.cfg.theme && self.cfg.accent.is_none(), *name).clicked() {
                             self.cfg.theme = i;
                             self.cfg.accent = None;
@@ -157,12 +171,12 @@ impl DeckApp {
     pub fn tabs(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             for (tab, label) in [
-                (Tab::Keys, "\u{f025}  Reproductor"),
-                (Tab::Roll, "\u{f550}  Rollo"),
-                (Tab::Editor, "\u{f303}  Estudio"),
-                (Tab::Mixer, "\u{f1de}  Mezcla"),
-                (Tab::Learn, "\u{f19d}  Academia"),
-                (Tab::Registers, "\u{f2db}  Laboratorio"),
+                (Tab::Keys, tr("\u{f025}  Reproductor")),
+                (Tab::Roll, tr("\u{f550}  Rollo")),
+                (Tab::Editor, tr("\u{f303}  Estudio")),
+                (Tab::Mixer, tr("\u{f1de}  Mezcla")),
+                (Tab::Learn, tr("\u{f19d}  Academia")),
+                (Tab::Registers, tr("\u{f2db}  Laboratorio")),
             ] {
                 if chip(ui, self.tab == tab, label, self.accent()) {
                     self.tab = tab;
@@ -173,8 +187,8 @@ impl DeckApp {
     pub fn mixer(&mut self, ui: &mut egui::Ui, vis: &VisState) {
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.strong("\u{f1de}  Mezcla de ocho canales");
-                if ui.button("\u{f0e2}  Restablecer").clicked() {
+                ui.strong(tr("\u{f1de}  Mezcla de ocho canales"));
+                if ui.button(tr("\u{f0e2}  Restablecer")).clicked() {
                     self.engine.update_settings(|s| {
                         s.pan = [0.; 8];
                         s.levels = [1.; 8];
@@ -182,7 +196,7 @@ impl DeckApp {
                         s.solo = None;
                     });
                 }
-                ui.weak("Monitor y exportación de audio");
+                ui.weak(tr("Monitor y exportación de audio"));
             });
             ui.add_space(8.);
             let mut s = self.engine.settings.clone();
@@ -206,7 +220,7 @@ impl DeckApp {
                             ui.vertical_centered(|ui| {
                                 ui.label(RichText::new(format!("\u{f51f}  {:02}", v + 1)).color(color).strong());
                                 let name = if vis.voices[v].noise {
-                                    "Percusión".into()
+                                    tr("Percusión").into()
                                 } else {
                                     spcdeck_engine::instrument_label(self.engine.analysis.as_deref(), vis.voices[v].srcn)
                                         .unwrap_or_else(|| format!("SRC {:02X}", vis.voices[v].srcn))
@@ -231,27 +245,27 @@ impl DeckApp {
                                     }
                                     mix_change |= ui
                                         .add(egui::Slider::new(&mut s.levels[v], 0.0..=2.0).vertical().show_value(false))
-                                        .on_hover_text("Volumen")
+                                        .on_hover_text(tr("Volumen"))
                                         .changed();
                                 });
                                 ui.monospace(format!("{:.0}%", s.levels[v] * 100.));
                                 ui.spacing_mut().slider_width = (ui.available_width() - 4.).max(44.);
                                 mix_change |= ui
                                     .add(egui::Slider::new(&mut s.pan[v], -1.0..=1.0).show_value(false))
-                                    .on_hover_text("Panorámica · izquierda / derecha")
+                                    .on_hover_text(tr("Panorámica · izquierda / derecha"))
                                     .changed();
                                 ui.weak(if s.pan[v].abs() < 0.015 {
-                                    "Centro".into()
+                                    tr("Centro").into()
                                 } else {
                                     format!("{} {:.0}", if s.pan[v] < 0. { "I" } else { "D" }, s.pan[v].abs() * 100.)
                                 });
                                 ui.horizontal(|ui| {
-                                    if ui.selectable_label(s.mute_mask & (1 << v) != 0, "M").on_hover_text("Silenciar").clicked() {
+                                    if ui.selectable_label(s.mute_mask & (1 << v) != 0, "M").on_hover_text(tr("Silenciar")).clicked() {
                                         s.solo = None;
                                         s.mute_mask ^= 1 << v;
                                         changed = true;
                                     }
-                                    if ui.selectable_label(s.solo == Some(v as u8), "S").on_hover_text("Solo").clicked() {
+                                    if ui.selectable_label(s.solo == Some(v as u8), "S").on_hover_text(tr("Solo")).clicked() {
                                         s.solo = if s.solo.is_some_and(|n| n == v as u8) { None } else { Some(v as u8) };
                                         changed = true;
                                     }
@@ -271,28 +285,28 @@ impl DeckApp {
                 ed.capture_mix(&self.engine.settings);
                 ui.horizontal_wrapped(|ui| {
                     let ready = ed.mix != crate::editor::Mix::UNITY && !ed.arr.notes.is_empty();
-                    let btn = egui::Button::new("\u{f019}  Fijar mezcla en las notas");
+                    let btn = egui::Button::new(tr("\u{f019}  Fijar mezcla en las notas"));
                     if ui
                         .add_enabled(ready, btn)
-                        .on_hover_text("Aplica nivel y panorama una vez, y restablece los controles. Ctrl+Z en Estudio lo revierte.")
+                        .on_hover_text(tr("Aplica nivel y panorama una vez, y restablece los controles. Ctrl+Z en Estudio lo revierte."))
                         .clicked()
                     {
                         message = Some(match ed.bake() {
-                            Ok(0) => "Mezcla fijada · controles restablecidos".into(),
-                            Ok(n) => format!("Mezcla fijada · {n} notas alcanzaron el límite de volumen del SPC"),
+                            Ok(0) => tr("Mezcla fijada · controles restablecidos").into(),
+                            Ok(n) => trf!("Mezcla fijada · {n} notas alcanzaron el límite de volumen del SPC", n),
                             Err(e) => e,
                         });
                     }
-                    ui.weak("M y S son controles de escucha y de la mezcla exportada.");
+                    ui.weak(tr("M y S son controles de escucha y de la mezcla exportada."));
                 });
             } else {
-                ui.weak("Abre esta pista en Estudio para fijar la mezcla en sus notas.");
+                ui.weak(tr("Abre esta pista en Estudio para fijar la mezcla en sus notas."));
             }
             if let Some(text) = message {
                 self.flash(text);
             }
             ui.columns(2, |cols| {
-                for (i, label) in ["\u{f201}  Onda · salida estéreo", "\u{f080}  Espectro · 62 Hz a 16 kHz"].iter().enumerate() {
+                for (i, label) in [tr("\u{f201}  Onda · salida estéreo"), tr("\u{f080}  Espectro · 62 Hz a 16 kHz")].iter().enumerate() {
                     cols[i].label(RichText::new(*label).color(MUTED));
                     scope(&mut cols[i], &vis.wave, i == 1, self.accent());
                 }

@@ -9,5 +9,6 @@ license.workspace = true
 serde = ["dep:serde"]
 
 [dependencies]
+spcdeck-i18n.workspace = true
 spc-core.workspace = true
 serde = { version = "1", features = ["derive"], optional = true }

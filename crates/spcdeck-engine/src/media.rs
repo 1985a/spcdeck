@@ -2,6 +2,7 @@
 //! Waybar/Polybar `mpris` modules and desktop widgets see what plays and can
 //! control it.
 
+use spcdeck_i18n::tr;
 use crate::engine::Engine;
 use souvlaki::{MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig, SeekDirection};
 use std::sync::mpsc::{channel, Receiver};
@@ -47,7 +48,7 @@ impl MediaKeys {
             return None;
         }
         let name = format!("spcdeck.instance{}", std::process::id());
-        let mut controls = MediaControls::new(PlatformConfig { display_name: "SPC Deck", dbus_name: &name, hwnd: None }).ok()?;
+        let mut controls = MediaControls::new(PlatformConfig { display_name: tr("SPC Deck"), dbus_name: &name, hwnd: None }).ok()?;
         let (tx, rx) = channel();
         controls
             .attach(move |e| {

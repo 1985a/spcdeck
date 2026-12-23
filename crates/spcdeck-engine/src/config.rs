@@ -32,6 +32,8 @@ pub struct Config {
     pub shuffle: bool,
     /// Analog low-pass like the console (on by default).
     pub lowpass: bool,
+    /// Interface language: "es", "en" or "auto" (the system's).
+    pub language: String,
 }
 
 impl Default for Config {
@@ -56,6 +58,7 @@ impl Default for Config {
             repeat: "all".into(),
             shuffle: false,
             lowpass: true,
+            language: "es".into(),
         }
     }
 }

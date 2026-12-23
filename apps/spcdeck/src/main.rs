@@ -3,7 +3,7 @@
 mod cli;
 mod tui;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -237,8 +237,39 @@ pub enum EditCmd {
     },
 }
 
+/// The command line with its help in the language in use. The help is
+/// written in Spanish in the doc comments; each text is looked up in the
+/// catalogue (clap's own headings stay as clap writes them).
+pub fn localized_command() -> clap::Command {
+    fn translate(mut c: clap::Command) -> clap::Command {
+        if let Some(a) = c.get_about().map(|s| s.to_string()) {
+            c = c.about(spcdeck_i18n::tr_owned(&a));
+        }
+        if let Some(a) = c.get_long_about().map(|s| s.to_string()) {
+            c = c.long_about(spcdeck_i18n::tr_owned(&a));
+        }
+        c = c.mut_args(|a| {
+            let a = match a.get_help().map(|h| h.to_string()) {
+                Some(h) => a.clone().help(spcdeck_i18n::tr_owned(&h)),
+                None => a,
+            };
+            match a.get_long_help().map(|h| h.to_string()) {
+                Some(h) => a.clone().long_help(spcdeck_i18n::tr_owned(&h)),
+                None => a,
+            }
+        });
+        let names: Vec<String> = c.get_subcommands().map(|s| s.get_name().to_string()).collect();
+        for n in names {
+            c = c.mut_subcommand(n, translate);
+        }
+        c
+    }
+    translate(Cli::command())
+}
+
 fn main() {
-    let cli = Cli::parse();
+    spcdeck_i18n::setup(&spcdeck_engine::config::Config::load().language);
+    let cli = Cli::from_arg_matches(&localized_command().get_matches()).unwrap_or_else(|e| e.exit());
     let result = match cli.command {
         None => tui::run(cli.files, !cli.no_audio),
         Some(Command::Tui { files, no_audio }) => tui::run(files, !no_audio),
@@ -261,5 +292,36 @@ fn main() {
     if let Err(e) = result {
         eprintln!("spcdeck: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn help_texts(c: &clap::Command, out: &mut Vec<String>) {
+        out.extend(c.get_about().map(|s| s.to_string()));
+        out.extend(c.get_long_about().map(|s| s.to_string()));
+        for a in c.get_arguments() {
+            out.extend(a.get_help().map(|s| s.to_string()));
+            out.extend(a.get_long_help().map(|s| s.to_string()));
+        }
+        for s in c.get_subcommands() {
+            help_texts(s, out);
+        }
+    }
+
+    #[test]
+    fn command_help_is_translated() {
+        let mut texts = Vec::new();
+        help_texts(&Cli::command(), &mut texts);
+        let catalog = spcdeck_i18n::parse_catalog(spcdeck_i18n::ENGLISH_JSON).unwrap();
+        let missing: Vec<_> = texts.iter().filter(|t| !catalog.contains_key(t.as_str())).collect();
+        if !missing.is_empty() {
+            if let Ok(path) = std::env::var("SPCDECK_MISSING_HELP") {
+                std::fs::write(path, missing.iter().map(|t| format!("{t:?}\n")).collect::<String>()).unwrap();
+            }
+            panic!("{} help texts without English translation: {missing:#?}", missing.len());
+        }
     }
 }

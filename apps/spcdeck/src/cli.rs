@@ -1,5 +1,6 @@
 //! Non-interactive commands.
 
+use spcdeck_i18n::{tr, trf};
 use crate::SoundArgs;
 use spcdeck_engine::config::interpolation_from_str;
 use spcdeck_engine::export::{export_midi_file, export_samples, export_stems, export_wav};
@@ -16,7 +17,7 @@ pub type Res = Result<(), String>;
 
 pub fn settings_from(a: &SoundArgs) -> Result<PlaybackSettings, String> {
     let mut s = PlaybackSettings {
-        interpolation: interpolation_from_str(&a.interp).ok_or_else(|| format!("interpolación desconocida: {}", a.interp))?,
+        interpolation: interpolation_from_str(&a.interp).ok_or_else(|| trf!("interpolación desconocida: {}", a.interp))?,
         pitch_semitones: a.pitch.clamp(-6, 6),
         speed: (a.speed / 100.0).clamp(0.01, 8.0),
         tempo: (a.tempo / 100.0).clamp(0.25, 2.0),
@@ -51,10 +52,10 @@ pub fn load_song(path: &Path) -> Result<Arc<Song>, String> {
 }
 
 fn analyze_with_progress(song: &Song) -> Analysis {
-    eprint!("Analizando la canción (bucle, notas, tempo)… ");
+    eprint!("{}", tr("Analizando la canción (bucle, notas, tempo)… "));
     let _ = std::io::stderr().flush();
     let a = analyze(&song.spc, &AnalysisOptions::default());
-    eprintln!("listo.");
+    eprintln!("{}", tr("listo."));
     a
 }
 
@@ -66,7 +67,7 @@ pub fn play(file: &Path, sound: &SoundArgs) -> Res {
     }
     engine.settings = settings_from(sound)?;
     engine.start_song(song.clone());
-    eprintln!("{} — {}  (Ctrl+C para salir)", song.title(), song.spc.tags.game);
+    eprintln!("{}", trf!("{} — {}  (Ctrl+C para salir)", song.title(), song.spc.tags.game));
     loop {
         engine.tick();
         let v = engine.vis();
@@ -93,11 +94,11 @@ fn base_name(song: &Song) -> String {
 
 pub fn render(files: &[PathBuf], output: Option<&Path>, rate: u32, stems: bool, sound: &SoundArgs) -> Res {
     if files.is_empty() {
-        return Err("indica al menos un archivo .spc".into());
+        return Err(tr("indica al menos un archivo .spc").into());
     }
     let settings = settings_from(sound)?;
     if settings.loop_mode == LoopMode::Infinite {
-        return Err("--infinite no tiene sentido al grabar; usa --loops N".into());
+        return Err(tr("--infinite no tiene sentido al grabar; usa --loops N").into());
     }
     for f in files {
         let song = load_song(f)?;
@@ -128,7 +129,7 @@ pub fn render(files: &[PathBuf], output: Option<&Path>, rate: u32, stems: bool, 
 
 pub fn export(file: &Path, output: Option<&Path>, midi: bool, it: bool, samples: bool, loops: u32, transpose: i32, scores: (bool, bool)) -> Res {
     if !midi && !it && !samples && !scores.0 && !scores.1 {
-        return Err("elige --midi, --it, --samples, --musicxml o --pdf".into());
+        return Err(tr("elige --midi, --it, --samples, --musicxml o --pdf").into());
     }
     let song = load_song(file)?;
     let a = analyze_with_progress(&song);
@@ -147,28 +148,21 @@ pub fn export(file: &Path, output: Option<&Path>, midi: bool, it: bool, samples:
         export_midi_file(&p, &song, &a, loops, transpose).map_err(|e| e.to_string())?;
         let voices = (0..8u8).filter(|v| a.notes.iter().any(|n| n.voice == *v)).count();
         let count = spcdeck_engine::spc_tools::midi::unrolled_notes(&a, loops).len();
-        println!("✓ {}  ({} pistas, tempo {:.0}, {} notas)", p.display(), voices, a.bpm.unwrap_or(120.0), count);
+        println!("{}", trf!("✓ {}  ({voices} pistas, tempo {}, {count} notas)", p.display(), voices, format!("{:.0}", a.bpm.unwrap_or(120.0)), count));
     }
     if it {
         let p = dir.join(format!("{base}.it"));
         let info = spcdeck_engine::export::export_it_file(&p, &song, &a).map_err(|e| e.to_string())?;
         let jump = match info.loop_order {
-            Some(o) => format!(", vuelve al orden {o} para el bucle"),
+            Some(o) => trf!(", vuelve al orden {o} para el bucle", o),
             None => String::new(),
         };
-        println!(
-            "✓ {}  ({} instrumentos, {} patrones, {} notas, tempo {}{jump})",
-            p.display(),
-            info.instruments,
-            info.patterns,
-            info.notes,
-            info.tempo
-        );
+        println!("{}", trf!("✓ {}  ({} instrumentos, {} patrones, {} notas, tempo {}{jump})", p.display(), info.instruments, info.patterns, info.notes, info.tempo, jump));
     }
     if samples {
         let sdir = dir.join(format!("{base}_samples"));
         let list = export_samples(&sdir, &song, Some(&a)).map_err(|e| e.to_string())?;
-        println!("✓ {}  ({} samples)", sdir.display(), list.len());
+        println!("{}", trf!("✓ {}  ({} samples)", sdir.display(), list.len()));
     }
     Ok(())
 }
@@ -181,32 +175,32 @@ pub fn info(file: &Path, show_notes: bool) -> Res {
             println!("{k:<14} {v}");
         }
     };
-    field("Título", &t.title);
-    field("Juego", &t.game);
-    field("Artista", &t.artist);
-    field("Dump", &t.dumper);
-    field("Fecha", &t.date);
-    field("Comentario", &t.comments);
-    field("Título OST", &t.official_title);
-    field("Editora", &t.publisher);
+    field(tr("Título"), &t.title);
+    field(tr("Juego"), &t.game);
+    field(tr("Artista"), &t.artist);
+    field(tr("Dump"), &t.dumper);
+    field(tr("Fecha"), &t.date);
+    field(tr("Comentario"), &t.comments);
+    field(tr("Título OST"), &t.official_title);
+    field(tr("Editora"), &t.publisher);
     if let Some((play, fade)) = song.spc.tagged_length() {
-        println!("{:<14} {:.0} s + fundido {:.1} s", "Duración ID666", play, fade);
+        println!("{}", trf!("{} {play} s + fundido {fade} s", format!("{:<14}", tr("Duración ID666")), play = format!("{:.0}", play), fade = format!("{:.1}", fade)));
     }
     let a = analyze_with_progress(&song);
     match a.song_loop {
-        Some(l) => println!("{:<14} intro {}  ·  bucle {}", "Bucle", format_time(l.start), format_time(l.length)),
+        Some(l) => println!("{}", trf!("{} intro {}  ·  bucle {}", format!("{:<14}", tr("Bucle")), format_time(l.start), format_time(l.length))),
         None => match a.end {
-            Some(e) => println!("{:<14} sin bucle, termina en {}", "Bucle", format_time(e)),
-            None => println!("{:<14} no detectado en {}", "Bucle", format_time(a.analyzed)),
+            Some(e) => println!("{}", trf!("{} sin bucle, termina en {}", format!("{:<14}", tr("Bucle")), format_time(e))),
+            None => println!("{}", trf!("{} no detectado en {}", format!("{:<14}", tr("Bucle")), format_time(a.analyzed))),
         },
     }
     if let Some(b) = a.bpm {
-        println!("{:<14} ~{b:.0} BPM", "Tempo");
+        println!("{:<14} ~{b:.0} BPM", tr("Tempo"));
     }
     let voices: Vec<String> = (0..8u8).filter(|v| a.notes.iter().any(|n| n.voice == *v)).map(|v| (v + 1).to_string()).collect();
-    println!("{:<14} {}", "Canales usados", voices.join(" "));
-    println!("\nSamples:");
-    println!("  SRC  nota raíz ($1000)  Hz        bucle  tipo        instrumento (estimado)");
+    println!("{:<14} {}", tr("Canales usados"), voices.join(" "));
+    println!("{}", tr("\nSamples:"));
+    println!("{}", tr("  SRC  nota raíz ($1000)  Hz        bucle  tipo        instrumento (estimado)"));
     for s in a.samples.values() {
         let (root, hz) = match s.base_hz {
             Some(hz) => (note_name(hz_to_midi(hz).round() as i32, Notation::English), format!("{hz:8.1}")),
@@ -217,8 +211,8 @@ pub fn info(file: &Path, show_notes: bool) -> Res {
             s.srcn,
             root,
             hz,
-            if s.looped { "sí" } else { "no" },
-            if s.percussive { "percusión" } else { "melódico" },
+            if s.looped { tr("sí") } else { tr("no") },
+            if s.percussive { tr("percusión") } else { tr("melódico") },
             s.instrument.map(|g| format!("{} ({:.0}%)", g.label(), g.confidence * 100.0)).unwrap_or_else(|| "—".into())
         );
     }
@@ -233,7 +227,7 @@ pub fn info(file: &Path, show_notes: bool) -> Res {
                 .map(|n| if a.is_percussive(n) { "✕".to_string() } else { note_name(a.note_number(n), Notation::Latin) })
                 .collect();
             if !names.is_empty() {
-                println!("Canal {}: {}", v + 1, names.join(" "));
+                println!("{}", trf!("Canal {}: {}", v + 1, names.join(" ")));
             }
         }
     }
@@ -241,14 +235,14 @@ pub fn info(file: &Path, show_notes: bool) -> Res {
 }
 
 fn parse_hex(s: &str) -> Result<u32, String> {
-    u32::from_str_radix(s.trim_start_matches("0x").trim_start_matches('$'), 16).map_err(|_| format!("valor hexadecimal inválido: {s}"))
+    u32::from_str_radix(s.trim_start_matches("0x").trim_start_matches('$'), 16).map_err(|_| trf!("valor hexadecimal inválido: {s}", s))
 }
 
 fn print_state(apu: &Apu) {
     let c = apu.cpu;
     let flags: String = "NVPBHIZC".chars().enumerate().map(|(i, f)| if c.psw & (0x80 >> i) != 0 { f } else { '.' }).collect();
     let bytes: Vec<String> = (0..4).map(|i| format!("{:02X}", apu.peek(c.pc.wrapping_add(i)))).collect();
-    println!("PC={:04X}  A={:02X} X={:02X} Y={:02X} SP={:02X}  {}   [{}]  ciclos {}", c.pc, c.a, c.x, c.y, c.sp, flags, bytes.join(" "), apu.cycles);
+    println!("{}", trf!("PC={}  A={} X={} Y={} SP={}  {flags}   [{}]  ciclos {}", format!("{:04X}", c.pc), format!("{:02X}", c.a), format!("{:02X}", c.x), format!("{:02X}", c.y), format!("{:02X}", c.sp), flags, bytes.join(" "), apu.cycles));
 }
 
 pub fn debug(file: &Path, breakpoint: Option<String>, cheats: &[String], ports: &[String], trace: usize, seconds: f64) -> Res {
@@ -258,15 +252,15 @@ pub fn debug(file: &Path, breakpoint: Option<String>, cheats: &[String], ports: 
         apu.breakpoint = Some(parse_hex(&b)? as u16);
     }
     for c in cheats {
-        let (r, v) = c.split_once('=').ok_or("formato del truco: REG=VAL")?;
+        let (r, v) = c.split_once('=').ok_or(tr("formato del truco: REG=VAL"))?;
         apu.dsp_cheats.push((parse_hex(r)? as u8, parse_hex(v)? as u8));
         apu.dsp.write(parse_hex(r)? as u8, parse_hex(v)? as u8);
     }
     for p in ports {
-        let (n, v) = p.split_once('=').ok_or("formato del puerto: N=VAL")?;
+        let (n, v) = p.split_once('=').ok_or(tr("formato del puerto: N=VAL"))?;
         let n = parse_hex(n)? as usize;
         if n > 3 {
-            return Err("los puertos van de 0 a 3".into());
+            return Err(tr("los puertos van de 0 a 3").into());
         }
         apu.port_in[n] = parse_hex(v)? as u8;
     }
@@ -284,10 +278,10 @@ pub fn debug(file: &Path, breakpoint: Option<String>, cheats: &[String], ports: 
         apu.run_sample();
         n += 1;
         if apu.break_hit {
-            println!("⏸ punto de ruptura en {:04X}", apu.cpu.pc);
+            println!("{}", trf!("⏸ punto de ruptura en {}", format!("{:04X}", apu.cpu.pc)));
             print_state(&apu);
             loop {
-                print!("(c)ontinuar  (s)iguiente  (r)egistros DSP  (q)salir > ");
+                print!("{}", tr("(c)ontinuar  (s)iguiente  (r)egistros DSP  (q)salir > "));
                 let _ = std::io::stdout().flush();
                 let mut line = String::new();
                 if stdin.read_line(&mut line).unwrap_or(0) == 0 {
@@ -315,10 +309,10 @@ pub fn debug(file: &Path, breakpoint: Option<String>, cheats: &[String], ports: 
             }
         }
     }
-    println!("Fin tras {:.1} s emulados.", n as f64 / 32000.0);
+    println!("{}", trf!("Fin tras {} s emulados.", format!("{:.1}", n as f64 / 32000.0)));
     print_state(&apu);
     let p = apu.port_out;
-    println!("Puertos de salida: {:02X} {:02X} {:02X} {:02X}", p[0], p[1], p[2], p[3]);
+    println!("{}", trf!("Puertos de salida: {} {} {} {}", format!("{:02X}", p[0]), format!("{:02X}", p[1]), format!("{:02X}", p[2]), format!("{:02X}", p[3])));
     Ok(())
 }
 
@@ -378,19 +372,19 @@ pub fn tags(file: &Path, output: Option<&Path>, c: TagChanges) -> Res {
                 t.fade_ms.get_or_insert(10_000);
                 changed = true;
             }
-            None => return Err("no se detectó un bucle en esta canción".into()),
+            None => return Err(tr("no se detectó un bucle en esta canción").into()),
         }
     }
     if !changed {
         let show = |k: &str, v: String| println!("{k:<12} {v}");
-        show("Título", t.title.clone());
-        show("Juego", t.game.clone());
-        show("Artista", t.artist.clone());
-        show("Dump", t.dumper.clone());
-        show("Comentario", t.comments.clone());
-        show("Fecha", t.date.clone());
-        show("Segundos", t.play_seconds.map(|v| v.to_string()).unwrap_or_default());
-        show("Fundido ms", t.fade_ms.map(|v| v.to_string()).unwrap_or_default());
+        show(tr("Título"), t.title.clone());
+        show(tr("Juego"), t.game.clone());
+        show(tr("Artista"), t.artist.clone());
+        show(tr("Dump"), t.dumper.clone());
+        show(tr("Comentario"), t.comments.clone());
+        show(tr("Fecha"), t.date.clone());
+        show(tr("Segundos"), t.play_seconds.map(|v| v.to_string()).unwrap_or_default());
+        show(tr("Fundido ms"), t.fade_ms.map(|v| v.to_string()).unwrap_or_default());
         return Ok(());
     }
     let out = SpcFile::rewrite_tags(&data, &t).map_err(|e| e.to_string())?;
@@ -414,17 +408,17 @@ pub fn edit(cmd: crate::EditCmd) -> Res {
     match cmd {
         EditCmd::ReplaceSample { file, srcn, wav: w, output } => {
             let spc = load(&file)?;
-            let srcn = u8::from_str_radix(srcn.trim_start_matches("0x").trim_start_matches('$'), 16).map_err(|_| "SRC inválido (hex, p. ej. 03)")?;
+            let srcn = u8::from_str_radix(srcn.trim_start_matches("0x").trim_start_matches('$'), 16).map_err(|_| tr("SRC inválido (hex, p. ej. 03)"))?;
             let data = std::fs::read(&w).map_err(|e| format!("{}: {e}", w.display()))?;
             let wd = wav::read_wav(&data)?;
             let a = analyze_with_progress(&Song { path: None, display_name: String::new(), spc: spc.clone() });
             let base = a.samples.get(&srcn).filter(|s| !s.percussive).and_then(|s| s.base_hz);
             let r = edit::replace_sample(&spc, srcn, &wd, base)?;
             if let Some(hz) = r.wav_hz {
-                println!("Nota del WAV: {} ({hz:.1} Hz)", note_name((hz_to_midi(hz)).round() as i32, Notation::Latin));
+                println!("{}", trf!("Nota del WAV: {} ({hz} Hz)", note_name((hz_to_midi(hz)).round() as i32, Notation::Latin), hz = format!("{:.1}", hz)));
             }
             if r.trimmed {
-                println!("Aviso: el WAV se recortó para que quepa en la memoria");
+                println!("{}", tr("Aviso: el WAV se recortó para que quepa en la memoria"));
             }
             save(&output, &r.spc)
         }
@@ -453,7 +447,7 @@ pub fn edit(cmd: crate::EditCmd) -> Res {
                 }
             }
             let out = arrange::build_spc(&spc, &arr)?;
-            println!("{} notas", arr.notes.len());
+            println!("{}", trf!("{} notas", arr.notes.len()));
             save(&output, &out)
         }
     }
@@ -467,20 +461,12 @@ pub fn daw(file: &Path, output: Option<&Path>, rate: u32, pcm24: bool, loops: u3
     let root = output.map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
     let dir = root.join(format!("{} (DAW)", base_name(&song)));
     let format = if pcm24 { StudioFormat::Pcm24 } else { StudioFormat::Float32 };
-    eprint!("Generando pistas, MIDI e instrumentos… ");
+    eprint!("{}", tr("Generando pistas, MIDI e instrumentos… "));
     let _ = std::io::stderr().flush();
     let t = std::time::Instant::now();
     let r = export_daw(&dir, &song, &a, &DawOptions { rate, format, loops }, &std::sync::atomic::AtomicBool::new(false))
         .map_err(|e| e.to_string())?;
-    eprintln!("listo en {:.1} s.", t.elapsed().as_secs_f64());
-    println!(
-        "✓ {}  ({} pistas de audio, {} instrumentos, {:.1} s; redondeo máximo {:.0} pasos de 16 bits; {} muestras recortadas por el chip en la mezcla original)",
-        r.dir.display(),
-        r.stems,
-        r.instruments,
-        r.seconds,
-        r.sum_error,
-        r.clipped
-    );
+    eprintln!("{}", trf!("listo en {} s.", format!("{:.1}", t.elapsed().as_secs_f64())));
+    println!("{}", trf!("✓ {}  ({} pistas de audio, {} instrumentos, {} s; redondeo máximo {} pasos de 16 bits; {} muestras recortadas por el chip en la mezcla original)", r.dir.display(), r.stems, r.instruments, format!("{:.1}", r.seconds), format!("{:.0}", r.sum_error), r.clipped));
     Ok(())
 }

@@ -4,6 +4,7 @@
 //! It exists so the player has something to play out of the box, and as a test
 //! fixture with known notes (C major, 120 BPM, 1 s intro + 8 s loop).
 
+use spcdeck_i18n::tr;
 use crate::brr::encode_simple;
 use crate::spc_file::{CpuRegs, SpcFile, Tags};
 
@@ -189,11 +190,11 @@ pub fn demo_spc() -> SpcFile {
         set(&mut dsp, r, v);
     }
     let tags = Tags {
-        title: "Demo".into(),
-        game: "SPC Deck".into(),
-        artist: "SPC Deck".into(),
+        title: tr("Demo").into(),
+        game: tr("SPC Deck").into(),
+        artist: tr("SPC Deck").into(),
         dumper: "spcdeck".into(),
-        comments: "Cancion original de prueba".into(),
+        comments: tr("Cancion original de prueba").into(),
         date: "10/26/2026".into(),
         play_seconds: Some(25),
         fade_ms: Some(5000),

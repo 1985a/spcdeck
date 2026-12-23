@@ -1,5 +1,6 @@
 //! The four central views: channel keyboards, piano roll, learning mode, registers.
 
+use spcdeck_i18n::{tr, trf};
 use crate::app::DeckApp;
 use crate::theme::*;
 use crate::widgets::{caption, chip, level_bar, paint_keyboard, KeyLayout};
@@ -12,7 +13,7 @@ const SR: i64 = 32000;
 
 fn sounding_notes(app: &DeckApp, vis: &VisState, voices: &[u8]) -> Vec<(i32, Color32, u8)> {
     let ana = app.engine.analysis.as_deref();
-    let tr = app.engine.settings.pitch_semitones;
+    let semis = app.engine.settings.pitch_semitones;
     let mute = app.engine.settings.effective_mute();
     let mut out = Vec::new();
     for &v in voices {
@@ -20,7 +21,7 @@ fn sounding_notes(app: &DeckApp, vis: &VisState, voices: &[u8]) -> Vec<(i32, Col
         if info.env == 0 || voice_is_percussive(info, ana) {
             continue;
         }
-        if let Some(m) = voice_note(info, ana, tr) {
+        if let Some(m) = voice_note(info, ana, semis) {
             let mut c = CHANNELS[v as usize];
             if info.releasing || mute & (1 << v) != 0 {
                 c = dim(c, 0.55);
@@ -38,8 +39,8 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     let meter_w = 104.0;
     // C1–C8 by default, widened by whole octaves when the song goes lower or higher.
     let all: Vec<u8> = (0..8).collect();
-    let tr = app.engine.settings.pitch_semitones;
-    let range = app.engine.analysis.as_deref().and_then(|a| pitched_range(a, &all, tr));
+    let semis = app.engine.settings.pitch_semitones;
+    let range = app.engine.analysis.as_deref().and_then(|a| pitched_range(a, &all, semis));
     let (lo, hi) = keyboard_span(range);
     let (ruler, _) = ui.allocate_exact_size(vec2(avail.x, 16.0), Sense::hover());
     let kb_left = ruler.left() + info_w + 12.0;
@@ -49,7 +50,7 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
         let (x, _) = ruler_kl.span(n);
         ui.painter().text(pos2(x + 2.0, ruler.center().y), Align2::LEFT_CENTER, note_name_ascii(n, app.notation), FontId::monospace(11.0), MUTED);
     }
-    ui.painter().text(pos2(ruler.right() - meter_w, ruler.center().y), Align2::LEFT_CENTER, "Volumen L/R", FontId::monospace(11.0), MUTED);
+    ui.painter().text(pos2(ruler.right() - meter_w, ruler.center().y), Align2::LEFT_CENTER, tr("Volumen L/R"), FontId::monospace(11.0), MUTED);
 
     let ana = app.engine.analysis.clone();
     let mute = app.engine.settings.effective_mute();
@@ -62,7 +63,7 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
         let info = &vis.voices[v];
         let color = CHANNELS[v];
         let muted = mute & (1 << v) != 0;
-        let note = voice_note(info, ana.as_deref(), tr);
+        let note = voice_note(info, ana.as_deref(), semis);
         let perc = voice_is_percussive(info, ana.as_deref());
         let sounding = note.is_some() && info.env > 0;
         let top = if row_h < 58. { rect.center().y - 7. } else { rect.top() + 8. };
@@ -71,12 +72,12 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
         p.text(
             pos2(rect.left() + 30.0, top + 7.0),
             Align2::LEFT_CENTER,
-            if row_h < 58. { format!("{}", v + 1) } else { format!("Canal {}", v + 1) },
+            if row_h < 58. { format!("{}", v + 1) } else { trf!("Canal {}", v + 1) },
             FontId::proportional(14.0),
             TEXT,
         );
         let label = match note {
-            Some(_) if perc => "perc.".to_string(),
+            Some(_) if perc => tr("perc.").to_string(),
             Some(n) => note_name_ascii(n.round() as i32, app.notation),
             None => "—".into(),
         };
@@ -105,7 +106,7 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             };
             p.rect_filled(r, 6.0, bg);
             p.text(r.center(), Align2::CENTER_CENTER, txt, FontId::proportional(12.0), if on { BG } else { Color32::from_rgb(195, 198, 209) });
-            if resp.on_hover_text(if i == 0 { "Silenciar" } else { "Solo" }).clicked() {
+            if resp.on_hover_text(if i == 0 { tr("Silenciar") } else { tr("Solo") }).clicked() {
                 app.engine.update_settings(|s| {
                     if i == 0 {
                         s.solo = None;
@@ -119,7 +120,7 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
         let src_label = match ana.as_ref().and_then(|a| a.samples.get(&info.srcn)) {
             Some(s) => match s.instrument {
                 Some(g) => format!("{} {:02X}", g.short_label(), info.srcn),
-                None if s.percussive => format!("SRC {:02X} · perc.", info.srcn),
+                None if s.percussive => trf!("SRC {} · perc.", format!("{:02X}", info.srcn)),
                 None => format!("SRC {:02X}", info.srcn),
             },
             None => format!("SRC {:02X}", info.srcn),
@@ -128,7 +129,7 @@ pub fn channels(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             p.text(
                 pos2(rect.left() + 88., by + 13.),
                 Align2::LEFT_CENTER,
-                if perc { "Percusión".into() } else { src_label },
+                if perc { tr("Percusión").into() } else { src_label },
                 FontId::monospace(10.5),
                 MUTED,
             );
@@ -174,51 +175,51 @@ fn keyboard_span(range: Option<(i32, i32)>) -> (i32, i32) {
     ((mn.div_euclid(12) * 12).clamp(-24, 24), ((mx.div_euclid(12) + 1) * 12).clamp(108, 128))
 }
 
-fn pitched_range(a: &Analysis, voices: &[u8], tr: i32) -> Option<(i32, i32)> {
-    let ns: Vec<i32> = a.notes.iter().filter(|n| voices.contains(&n.voice) && !a.is_percussive(n)).map(|n| a.note_number(n) + tr).collect();
+fn pitched_range(a: &Analysis, voices: &[u8], semis: i32) -> Option<(i32, i32)> {
+    let ns: Vec<i32> = a.notes.iter().filter(|n| voices.contains(&n.voice) && !a.is_percussive(n)).map(|n| a.note_number(n) + semis).collect();
     Some((*ns.iter().min()?, *ns.iter().max()?))
 }
 
 pub fn roll(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     // Zoom toolbar.
     ui.horizontal(|ui| {
-        caption(ui, "Tiempo");
-        if ui.small_button("−").on_hover_text("Ver más tiempo").clicked() {
+        caption(ui, tr("Tiempo"));
+        if ui.small_button("−").on_hover_text(tr("Ver más tiempo")).clicked() {
             app.roll_secs = (app.roll_secs * 1.25).min(40.0);
         }
         ui.label(RichText::new(format!("{:.0} s", app.roll_secs)).monospace());
-        if ui.small_button("+").on_hover_text("Acercar en el tiempo").clicked() {
+        if ui.small_button("+").on_hover_text(tr("Acercar en el tiempo")).clicked() {
             app.roll_secs = (app.roll_secs / 1.25).max(1.5);
         }
         ui.separator();
-        caption(ui, "Tono");
-        if ui.small_button("−").on_hover_text("Ver más notas").clicked() {
+        caption(ui, tr("Tono"));
+        if ui.small_button("−").on_hover_text(tr("Ver más notas")).clicked() {
             app.roll_rows = Some((app.roll_rows.unwrap_or(36) as f32 * 1.25).min(96.0) as i32);
         }
-        if ui.small_button("+").on_hover_text("Acercar en tono").clicked() {
+        if ui.small_button("+").on_hover_text(tr("Acercar en tono")).clicked() {
             app.roll_rows = Some((app.roll_rows.unwrap_or(36) as f32 / 1.25).max(8.0) as i32);
         }
-        if ui.small_button("Ajustar").on_hover_text("Volver al zoom automático").clicked() {
+        if ui.small_button(tr("Ajustar")).on_hover_text(tr("Volver al zoom automático")).clicked() {
             app.roll_secs = 12.0;
             app.roll_rows = None;
             app.roll_center = None;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new("Rueda: tiempo · Shift+rueda: tono · Arrastrar: subir/bajar").size(12.0).color(MUTED));
+            ui.label(RichText::new(tr("Rueda: tiempo · Shift+rueda: tono · Arrastrar: subir/bajar")).size(12.0).color(MUTED));
         });
     });
     let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     let p = ui.painter().clone();
     p.rect_filled(rect, 10.0, Color32::from_rgb(19, 20, 26));
     let Some(a) = app.engine.timeline.clone() else {
-        p.text(rect.center(), Align2::CENTER_CENTER, "Cargando…", FontId::proportional(16.0), MUTED);
+        p.text(rect.center(), Align2::CENTER_CENTER, tr("Cargando…"), FontId::proportional(16.0), MUTED);
         return;
     };
-    let tr = app.engine.settings.pitch_semitones;
+    let semis = app.engine.settings.pitch_semitones;
     let all: Vec<u8> = (0..8).collect();
     // Vertical range: automatic (fit the song), or the user's zoom around a centre.
     let full = app.engine.analysis.clone();
-    let auto = full.as_deref().and_then(|f| pitched_range(f, &all, tr)).or_else(|| pitched_range(&a, &all, tr)).unwrap_or((48, 84));
+    let auto = full.as_deref().and_then(|f| pitched_range(f, &all, semis)).or_else(|| pitched_range(&a, &all, semis)).unwrap_or((48, 84));
     let (lo, hi) = match app.roll_rows {
         None if app.roll_center.is_none() => (auto.0 - 2, auto.1 + 3),
         rows => {
@@ -311,7 +312,7 @@ pub fn roll(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             p.rect_filled(Rect::from_min_max(pos2(x0, y), pos2((x0 + 4.0).max(x1.min(x0 + 6.0)), y + 4.0)), 1.0, col);
             continue;
         }
-        let k = a.note_number(n) + tr;
+        let k = a.note_number(n) + semis;
         if k < lo || k > hi {
             continue;
         }
@@ -329,14 +330,14 @@ pub fn roll(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     }
     let nx = x_of(0);
     p.line_segment([pos2(nx, rect.top() + 4.0), pos2(nx, rect.bottom() - 4.0)], Stroke::new(2.0, Color32::WHITE));
-    p.text(pos2(area.right(), rect.bottom() - 4.0), Align2::RIGHT_BOTTOM, "percusión", FontId::proportional(11.0), MUTED);
+    p.text(pos2(area.right(), rect.bottom() - 4.0), Align2::RIGHT_BOTTOM, tr("percusión"), FontId::proportional(11.0), MUTED);
 }
 
 pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     // Toolbar: which channels to follow, notation, practice tempo.
     ui.horizontal_wrapped(|ui| {
-        caption(ui, "Canal");
-        if chip(ui, app.focus.is_none(), "Auto", TEXT) {
+        caption(ui, tr("Canal"));
+        if chip(ui, app.focus.is_none(), tr("Auto"), TEXT) {
             app.focus = None;
             app.practice.hands = 0;
         }
@@ -349,14 +350,14 @@ pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             }
         }
         ui.separator();
-        if chip(ui, app.notation == Notation::Latin, "Do Re Mi", ACCENT) {
+        if chip(ui, app.notation == Notation::Latin, tr("Do Re Mi"), ACCENT) {
             app.notation = Notation::Latin;
         }
         if chip(ui, app.notation == Notation::English, "C D E", ACCENT) {
             app.notation = Notation::English;
         }
         ui.separator();
-        caption(ui, "Tempo de práctica");
+        caption(ui, tr("Tempo de práctica"));
         ui.spacing_mut().slider_width = 160.0;
         let mut tp = app.engine.settings.tempo * 100.0;
         if ui.add(egui::Slider::new(&mut tp, 25.0..=150.0).suffix(" %").fixed_decimals(0)).changed() {
@@ -370,16 +371,13 @@ pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     });
     app.practice_toolbar(ui);
     if let Some(a) = app.engine.analysis.as_deref() {
-        let tr = app.engine.settings.pitch_semitones;
-        let tonality = spcdeck_engine::spc_tools::score::tonality(a, app.notation, tr);
+        let semis = app.engine.settings.pitch_semitones;
+        let tonality = spcdeck_engine::spc_tools::score::tonality(a, app.notation, semis);
         let keys = sounding_notes(app, vis, &[0, 1, 2, 3, 4, 5, 6, 7]).iter().map(|x| x.0).collect::<Vec<_>>();
         let chord = spcdeck_engine::spc_tools::score::chord(&keys, app.notation);
         ui.colored_label(
             app.accent(),
-            format!(
-                "\u{f51f}   Tonalidad estimada · {tonality}      Acorde · {chord}      Pulso · {:.0} BPM",
-                a.bpm.unwrap_or(120.) * app.engine.settings.tempo * app.engine.settings.speed
-            ),
+            trf!("\u{f51f}   Tonalidad estimada · {tonality}      Acorde · {chord}      Pulso · {} BPM", tonality, chord, format!("{:.0}", a.bpm.unwrap_or(120.) * app.engine.settings.tempo * app.engine.settings.speed)),
         );
     }
     ui.add_space(6.0);
@@ -399,7 +397,7 @@ pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             None => (0..8).collect(),
         }
     };
-    let tr = app.engine.settings.pitch_semitones;
+    let semis = app.engine.settings.pitch_semitones;
     // Whole-song analysis decides the keyboard range; the live timeline gives the notes.
     let ana = app.engine.analysis.clone().or_else(|| app.engine.timeline.clone());
     let tl = app.engine.timeline.clone();
@@ -419,9 +417,9 @@ pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
     let (lo, hi) = ana
         .as_ref()
         .and_then(|a| {
-            fit(pitched_range(a, &voices, tr)).or_else(|| {
+            fit(pitched_range(a, &voices, semis)).or_else(|| {
                 let m = melody_voice(a)?;
-                fit(pitched_range(a, &[m], tr))
+                fit(pitched_range(a, &[m], semis))
             })
         })
         .unwrap_or((48, 48 + max_oct.min(4) * 12));
@@ -453,7 +451,7 @@ pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             if !voices.contains(&n.voice) || a.is_percussive(n) {
                 continue;
             }
-            let k = a.note_number(n) + tr;
+            let k = a.note_number(n) + semis;
             if !kl.contains(k) {
                 continue;
             }
@@ -477,7 +475,7 @@ pub fn learn(app: &mut DeckApp, ui: &mut egui::Ui, vis: &VisState) {
             }
         }
     } else {
-        p.text(fall.center(), Align2::CENTER_CENTER, "Cargando…", FontId::proportional(15.0), MUTED);
+        p.text(fall.center(), Align2::CENTER_CENTER, tr("Cargando…"), FontId::proportional(15.0), MUTED);
     }
     // "Now" line just above the keys.
     p.rect_filled(Rect::from_min_max(pos2(kr.left(), kr.top() - 4.0), pos2(kr.right(), kr.top() - 1.0)), 1.0, ACCENT);
@@ -532,7 +530,7 @@ fn staff_panel(
     p.rect_filled(rect, 10.0, CARD);
     let x = rect.left() + 16.0;
     let mut y = rect.top() + 14.0;
-    p.text(pos2(x, y), Align2::LEFT_TOP, "Ahora", FontId::proportional(12.0), MUTED);
+    p.text(pos2(x, y), Align2::LEFT_TOP, tr("Ahora"), FontId::proportional(12.0), MUTED);
     y += 18.0;
     let mut sorted = pressed.to_vec();
     sorted.sort_by_key(|n| -n.0);
@@ -550,14 +548,14 @@ fn staff_panel(
     y += 40.0;
 
     let follow = app.practice_voices().first().copied().or(app.focus).or_else(|| ana.and_then(melody_voice));
-    let tr = app.engine.settings.pitch_semitones;
+    let semis = app.engine.settings.pitch_semitones;
     let mut upcoming: Vec<i32> = Vec::new();
     if let (Some(a), Some(v)) = (tl, follow) {
         let mut list: Vec<(i64, i32)> = a
             .upcoming_notes(vis.song_pos, 0, (8 * SR) as u64)
             .into_iter()
             .filter(|(s, _, n)| n.voice == v && *s > 0 && n.keyed && !a.is_percussive(n))
-            .map(|(s, _, n)| (s, a.note_number(n) + tr))
+            .map(|(s, _, n)| (s, a.note_number(n) + semis))
             .collect();
         list.sort_by_key(|x| x.0);
         upcoming = list.into_iter().map(|x| x.1).take(14).collect();
@@ -580,8 +578,8 @@ fn staff_panel(
         p.line_segment([pos2(left, y_of(pos)), pos2(right, y_of(pos))], Stroke::new(1.0, Color32::from_rgb(110, 115, 130)));
     }
     p.line_segment([pos2(left, y_of(10)), pos2(left, y_of(-10))], Stroke::new(1.5, Color32::from_rgb(110, 115, 130)));
-    p.text(pos2(left + 4.0, y_of(4)), Align2::LEFT_CENTER, "Sol", FontId::proportional(11.0), MUTED);
-    p.text(pos2(left + 4.0, y_of(-4)), Align2::LEFT_CENTER, "Fa", FontId::proportional(11.0), MUTED);
+    p.text(pos2(left + 4.0, y_of(4)), Align2::LEFT_CENTER, tr("Sol"), FontId::proportional(11.0), MUTED);
+    p.text(pos2(left + 4.0, y_of(-4)), Align2::LEFT_CENTER, tr("Fa"), FontId::proportional(11.0), MUTED);
     let draw_note = |n: i32, col: Color32, nx: f32| {
         let (real, sharp) = staff_position(n);
         // Notes beyond the reserved range are drawn an octave closer, marked 8va/8vb.
@@ -652,7 +650,7 @@ fn staff_panel(
     if rect.height() < 290. {
         return;
     }
-    let who = follow.map(|v| format!("Siguientes · canal {}", v + 1)).unwrap_or("Siguientes".into());
+    let who = follow.map(|v| trf!("Siguientes · canal {}", v + 1)).unwrap_or(tr("Siguientes").into());
     p.text(pos2(x, y), Align2::LEFT_TOP, who, FontId::proportional(12.0), MUTED);
     y += 18.0;
     let mut cx = x;
@@ -679,7 +677,7 @@ fn staff_panel(
         p.text(pos2(cx, y), Align2::LEFT_TOP, name, FontId::proportional(16.0), col);
         cx += w;
     }
-    let tip = "Baja el tempo y usa A–B para repetir.";
+    let tip = tr("Baja el tempo y usa A–B para repetir.");
     p.text(pos2(x, rect.bottom() - 14.0), Align2::LEFT_BOTTOM, tip, FontId::proportional(11.0), MUTED);
 }
 
@@ -690,7 +688,7 @@ pub fn registers(ui: &mut egui::Ui, vis: &VisState) {
     }
     egui::Frame::new().fill(CARD).corner_radius(10.0).inner_margin(14).show(ui, |ui| {
         egui::Grid::new("regs").striped(true).spacing(vec2(22.0, 6.0)).show(ui, |ui| {
-            for h in ["Canal", "VOL L", "VOL R", "PITCH", "SRCN", "ADSR1/2", "GAIN", "ENVX", "OUTX", "Estado"] {
+            for h in [tr("Canal"), "VOL L", "VOL R", "PITCH", "SRCN", "ADSR1/2", "GAIN", "ENVX", "OUTX", tr("Estado")] {
                 ui.label(RichText::new(h).monospace().color(MUTED));
             }
             ui.end_row();
@@ -713,9 +711,9 @@ pub fn registers(ui: &mut egui::Ui, vis: &VisState) {
                 let st = if !info.active {
                     "—"
                 } else if info.releasing {
-                    "liberación"
+                    tr("liberación")
                 } else {
-                    "activa"
+                    tr("activa")
                 };
                 ui.label(RichText::new(st).color(MUTED));
                 ui.end_row();
@@ -753,7 +751,7 @@ pub fn registers(ui: &mut egui::Ui, vis: &VisState) {
             .monospace()
             .size(14.0),
     );
-    ui.label(RichText::new(format!("Puertos de salida   {:02X} {:02X} {:02X} {:02X}", po[0], po[1], po[2], po[3])).monospace().color(MUTED));
+    ui.label(RichText::new(trf!("Puertos de salida   {} {} {} {}", format!("{:02X}", po[0]), format!("{:02X}", po[1]), format!("{:02X}", po[2]), format!("{:02X}", po[3]))).monospace().color(MUTED));
 }
 
 #[cfg(test)]

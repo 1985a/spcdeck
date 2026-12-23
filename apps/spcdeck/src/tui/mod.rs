@@ -1,5 +1,6 @@
 //! Interactive terminal interface.
 
+use spcdeck_i18n::{tr, trf};
 mod draw;
 mod learn;
 
@@ -44,10 +45,10 @@ impl View {
     }
     pub fn title(self) -> &'static str {
         match self {
-            View::Channels => "Canales",
-            View::Roll => "Rollo de piano",
-            View::Learn => "Aprender",
-            View::Registers => "Registros",
+            View::Channels => tr("Canales"),
+            View::Roll => tr("Rollo de piano"),
+            View::Learn => tr("Aprender"),
+            View::Registers => tr("Registros"),
         }
     }
 }
@@ -121,7 +122,7 @@ impl App {
 
     fn play_cursor(&mut self) {
         if let Err(e) = self.engine.play_index(self.cursor) {
-            self.flash(format!("No se pudo abrir: {e}"));
+            self.flash(trf!("No se pudo abrir: {e}", e));
         }
     }
 
@@ -134,7 +135,7 @@ impl App {
 
     fn start_export(&mut self, d: &ExportDialog) {
         let Some(song) = self.engine.song.clone() else {
-            self.flash("No hay canción cargada");
+            self.flash(tr("No hay canción cargada"));
             return;
         };
         let analysis = self.engine.analysis.clone().filter(|a| a.complete);
@@ -151,7 +152,7 @@ impl App {
             let mut done = Vec::new();
             let mut fail = None;
             if let Err(e) = std::fs::create_dir_all(&dir) {
-                let _ = tx.send(format!("Error: {e}"));
+                let _ = tx.send(trf!("Error: {e}", e));
                 return;
             }
             if wav {
@@ -162,7 +163,7 @@ impl App {
             }
             if stems {
                 match export_stems(&dir, &base, &song, Some(a.clone()), &settings, rate) {
-                    Ok(_) => done.push("pistas"),
+                    Ok(_) => done.push(tr("pistas")),
                     Err(e) => fail = Some(e.to_string()),
                 }
             }
@@ -174,23 +175,23 @@ impl App {
             }
             if it {
                 match spcdeck_engine::export::export_it_file(&dir.join(format!("{base}.it")), &song, &a) {
-                    Ok(_) => done.push("tracker .it"),
+                    Ok(_) => done.push(tr("tracker .it")),
                     Err(e) => fail = Some(e.to_string()),
                 }
             }
             if samples {
                 match export_samples(&dir.join(format!("{base}_samples")), &song, Some(&a)) {
-                    Ok(_) => done.push("samples"),
+                    Ok(_) => done.push(tr("samples")),
                     Err(e) => fail = Some(e.to_string()),
                 }
             }
             let msg = match fail {
-                Some(e) => format!("Error al exportar: {e}"),
-                None => format!("Exportado ({}) en {}", done.join(", "), dir.display()),
+                Some(e) => trf!("Error al exportar: {e}", e),
+                None => trf!("Exportado ({}) en {}", done.join(", "), dir.display()),
             };
             let _ = tx.send(msg);
         });
-        self.flash("Exportando…");
+        self.flash(tr("Exportando…"));
     }
 
     fn handle_export_key(&mut self, code: KeyCode) {
@@ -250,18 +251,18 @@ impl App {
                 if m != spcdeck_engine::practice::PracticeMode::Off {
                     self.view = View::Learn;
                 }
-                self.flash(format!("Práctica: {}", m.name()));
+                self.flash(trf!("Práctica: {}", m.name()));
             }
             KeyCode::Char('o') => {
                 self.practice.ignore_octave = !self.practice.ignore_octave;
-                self.flash(if self.practice.ignore_octave { "Práctica: vale cualquier octava" } else { "Práctica: octava exacta" });
+                self.flash(if self.practice.ignore_octave { tr("Práctica: vale cualquier octava") } else { tr("Práctica: octava exacta") });
             }
             KeyCode::Char('K') => {
                 self.practice.play_myself = !self.practice.play_myself;
                 self.flash(if self.practice.play_myself {
-                    "Práctica: la voz que tocas se silencia"
+                    tr("Práctica: la voz que tocas se silencia")
                 } else {
-                    "Práctica: la voz que tocas también suena"
+                    tr("Práctica: la voz que tocas también suena")
                 });
             }
             KeyCode::Left => e.seek_by_seconds(-5.0),
@@ -327,12 +328,12 @@ impl App {
             KeyCode::Char('r') => {
                 e.playlist.repeat = e.playlist.repeat.next();
                 let m = e.playlist.repeat.name();
-                self.flash(format!("Lista: {m}"));
+                self.flash(trf!("Lista: {m}", m));
             }
             KeyCode::Char('S') => {
                 let on = !e.playlist.shuffle;
                 e.playlist.set_shuffle(on);
-                self.flash(if on { "Aleatorio activado" } else { "Aleatorio desactivado" });
+                self.flash(if on { tr("Aleatorio activado") } else { tr("Aleatorio desactivado") });
             }
             KeyCode::Char('N') => self.notation = self.notation.toggle(),
             KeyCode::Char('z') => self.roll_secs = (self.roll_secs / 1.25).max(1.5),
@@ -353,7 +354,7 @@ impl App {
             }
             KeyCode::Char('H') => {
                 e.update_settings(|s| s.reset_to_hardware());
-                self.flash("Valores de SNES real");
+                self.flash(tr("Valores de SNES real"));
             }
             KeyCode::Char('B') => e.update_settings(|s| s.bass_boost = !s.bass_boost),
             KeyCode::Char('P') => e.update_settings(|s| s.lowpass = !s.lowpass),
@@ -419,7 +420,7 @@ pub fn build_app(files: Vec<PathBuf>, audio: bool) -> App {
     let restored = files.is_empty() && !snapshot && engine.restore_session();
     engine.session_enabled = !snapshot;
     if engine.playlist.items.is_empty() {
-        engine.playlist.add_memory("Demo (incluida)", demo_spc_bytes());
+        engine.playlist.add_memory(tr("Demo (incluida)"), demo_spc_bytes());
     }
     let mut app = App {
         engine,
@@ -438,11 +439,11 @@ pub fn build_app(files: Vec<PathBuf>, audio: bool) -> App {
         midi: Default::default(),
     };
     if let Some(err) = app.engine.audio_error.clone() {
-        app.flash(format!("Sin audio: {err}"));
+        app.flash(trf!("Sin audio: {err}", err));
     }
     if restored {
         app.cursor = app.engine.playlist.current.unwrap_or(0);
-        app.flash(format!("Sesión restaurada: {} canciones · espacio para continuar", app.engine.playlist.items.len()));
+        app.flash(trf!("Sesión restaurada: {} canciones · espacio para continuar", app.engine.playlist.items.len()));
     } else {
         app.play_cursor();
     }

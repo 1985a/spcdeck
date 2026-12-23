@@ -1,5 +1,6 @@
 //! Real-time output through the system's default device (PipeWire/PulseAudio/ALSA via cpal).
 
+use spcdeck_i18n::{tr, trf};
 pub use crate::engine::{SharedPlayer, SharedVis};
 use crate::player::VisState;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -161,23 +162,15 @@ impl AudioOutput {
         let n = self.observed_frames();
         let rate = self.state.measured_rate.load(Ordering::Relaxed);
         let clock = if rate == 0 {
-            "Midiendo ritmo de salida…".to_owned()
+            tr("Midiendo ritmo de salida…").to_owned()
         } else {
             let percent = 100. * rate as f64 / self.sample_rate as f64;
-            format!("Salida medida · {rate} cuadros/s · {percent:.1} % del ritmo solicitado")
+            trf!("Salida medida · {rate} cuadros/s · {percent} % del ritmo solicitado", rate, percent = format!("{:.1}", percent))
         };
-        let fallback = if self.fallback { " · Auto por incompatibilidad" } else { "" };
+        let fallback = if self.fallback { tr(" · Auto por incompatibilidad") } else { "" };
         let block =
-            if n == 0 { "Esperando audio".to_owned() } else { format!("{n} muestras · {:.2} ms", n as f64 * 1000. / self.sample_rate as f64) };
-        format!(
-            "{} · {} Hz{fallback}\n{clock}\n{block} · Bloques recuperados {}\nOmitidos {} · Fuera de plazo {} · Errores {}",
-            self.device_name,
-            self.sample_rate,
-            self.state.recovered.load(Ordering::Relaxed),
-            self.state.gaps.load(Ordering::Relaxed),
-            self.state.late.load(Ordering::Relaxed),
-            self.state.errors.load(Ordering::Relaxed)
-        )
+            if n == 0 { tr("Esperando audio").to_owned() } else { trf!("{n} muestras · {} ms", n, format!("{:.2}", n as f64 * 1000. / self.sample_rate as f64)) };
+        trf!("{} · {} Hz{fallback}\n{clock}\n{block} · Bloques recuperados {}\nOmitidos {} · Fuera de plazo {} · Errores {}", self.device_name, self.sample_rate, fallback, clock, block, self.state.recovered.load(Ordering::Relaxed), self.state.gaps.load(Ordering::Relaxed), self.state.late.load(Ordering::Relaxed), self.state.errors.load(Ordering::Relaxed))
     }
     // Start suspended so the previous stream can keep playing if the new device fails.
     pub(crate) fn prepare(player: SharedPlayer, vis: SharedVis, name: &str, buffer: u32) -> Result<Self, String> {
@@ -187,9 +180,9 @@ impl AudioOutput {
         } else {
             host.output_devices().map_err(|e| e.to_string())?.find(|d| d.description().is_ok_and(|s| s.to_string() == name))
         }
-        .ok_or("no se encontró ningún dispositivo de audio")?;
-        let device_name = dev.description().map(|d| d.to_string()).unwrap_or_else(|_| "salida predeterminada".into());
-        let supported = dev.default_output_config().map_err(|e| format!("configuración de audio: {e}"))?;
+        .ok_or(tr("no se encontró ningún dispositivo de audio"))?;
+        let device_name = dev.description().map(|d| d.to_string()).unwrap_or_else(|_| tr("salida predeterminada").into());
+        let supported = dev.default_output_config().map_err(|e| trf!("configuración de audio: {e}", e))?;
         let format = supported.sample_format();
         let mut config = supported.config();
         config.buffer_size = if buffer == 0 { cpal::BufferSize::Default } else { cpal::BufferSize::Fixed(buffer.clamp(64, 4096)) };
@@ -200,7 +193,7 @@ impl AudioOutput {
             let stats = state.clone();
             let err = move |e| {
                 stats.errors.fetch_add(1, Ordering::Relaxed);
-                eprintln!("error de audio: {e}");
+                eprintln!("{}", trf!("error de audio: {e}", e));
             };
             match format {
                 SampleFormat::F32 => {
@@ -229,8 +222,8 @@ impl AudioOutput {
             c.buffer_size = cpal::BufferSize::Default;
             build(c)
         });
-        let stream = stream.map_err(|e| format!("no se pudo abrir el audio: {e}"))?;
-        stream.play().map_err(|e| format!("no se pudo iniciar el audio: {e}"))?;
+        let stream = stream.map_err(|e| trf!("no se pudo abrir el audio: {e}", e))?;
+        stream.play().map_err(|e| trf!("no se pudo iniciar el audio: {e}", e))?;
         Ok(AudioOutput { _stream: stream, sample_rate: rate, device_name, state, fallback })
     }
 }

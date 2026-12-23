@@ -1,5 +1,6 @@
 //! Standard MIDI File (format 1) export of an analyzed song: one track per DSP voice.
 
+use spcdeck_i18n::{tr, trf};
 use crate::analysis::{Analysis, NoteEvent};
 use spc_core::{Tags, SAMPLE_RATE};
 
@@ -126,7 +127,7 @@ pub fn export_midi(a: &Analysis, tags: &Tags, opts: &MidiOptions) -> Vec<u8> {
     if !info.is_empty() {
         meta_text(0x01, &info, &mut t0);
     }
-    meta_text(0x01, "Exportado con SPC Deck", &mut t0);
+    meta_text(0x01, tr("Exportado con SPC Deck"), &mut t0);
     let us = (60_000_000.0 / bpm).round() as u32;
     t0.extend_from_slice(&[0x00, 0xFF, 0x51, 0x03, (us >> 16) as u8, (us >> 8) as u8, us as u8]);
     t0.extend_from_slice(&[0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08]);
@@ -204,7 +205,7 @@ pub fn export_midi(a: &Analysis, tags: &Tags, opts: &MidiOptions) -> Vec<u8> {
         }
         evs.sort_by_key(|e| (e.0, e.1));
         let mut body = Vec::new();
-        meta_text(0x03, &format!("Canal {}", voice + 1), &mut body);
+        meta_text(0x03, &trf!("Canal {}", voice + 1), &mut body);
         if let Some(g) = vnotes.iter().find_map(|n| a.instrument_of(n.srcn)).filter(|_| opts.instruments) {
             meta_text(0x04, g.kind.name(), &mut body); // instrument name
         }

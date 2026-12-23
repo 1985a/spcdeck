@@ -15,6 +15,7 @@ mpris = ["spcdeck-engine/mpris"]
 midi = ["spcdeck-engine/midi"]
 
 [dependencies]
+spcdeck-i18n.workspace = true
 spcdeck-engine = { workspace = true, features = ["audio"] }
 eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }
 rfd = "0.17"

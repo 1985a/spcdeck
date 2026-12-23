@@ -1,5 +1,6 @@
 //! Bounded Script700 interpreter for port-driven SPC files. No external includes,
 //! native code or host I/O. Time is quantised to one DSP sample (64 script clocks).
+use spcdeck_i18n::{tr, trf};
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone, Copy, Debug)]
@@ -52,7 +53,7 @@ fn num(s: &str) -> Result<u32, String> {
     } else {
         s.parse::<i64>().map(|v| v as u32)
     };
-    r.map_err(|_| format!("Número Script700 no válido · {s}"))
+    r.map_err(|_| trf!("Número Script700 no válido · {s}", s))
 }
 fn value(s: &str, dest: bool, imm: bool) -> Result<Value, String> {
     use Value::*;
@@ -100,7 +101,7 @@ impl Program {
                 end = true;
                 continue;
             }
-            let err = || format!("Script700 · instrucción no admitida en línea {}", i + 1);
+            let err = || trf!("Script700 · instrucción no admitida en línea {}", i + 1);
             if end {
                 return Err(err());
             }
@@ -133,7 +134,7 @@ impl Program {
             ops.push(op);
         }
         if ops.iter().any(|op| matches!(op,Op::Jump(n,_) if !labels.contains_key(n))) {
-            return Err("Script700 · destino desconocido".into());
+            return Err(tr("Script700 · destino desconocido").into());
         }
         Ok(Arc::new(Self { text, ops, labels }))
     }

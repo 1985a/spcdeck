@@ -1,5 +1,6 @@
 //! Standard MIDI files (types 0 and 1, PPQN). Tempo events are merged before
 //! allocating monophonic voices. The target SPC supplies the instruments.
+use spcdeck_i18n::tr;
 use crate::{notes::midi_to_hz, Analysis, NoteEvent};
 use std::collections::BTreeMap;
 
@@ -7,7 +8,7 @@ struct Reader<'a>(&'a [u8]);
 type Res<T> = Result<T, String>;
 impl<'a> Reader<'a> {
     fn take(&mut self, n: usize) -> Res<&'a [u8]> {
-        let (a, b) = self.0.split_at_checked(n).ok_or("MIDI truncado")?;
+        let (a, b) = self.0.split_at_checked(n).ok_or(tr("MIDI truncado"))?;
         self.0 = b;
         Ok(a)
     }
@@ -23,11 +24,11 @@ impl<'a> Reader<'a> {
                 return Ok(n);
             }
         }
-        Err("Duración MIDI no válida".into())
+        Err(tr("Duración MIDI no válida").into())
     }
     fn chunk(&mut self, id: &[u8]) -> Res<Reader<'a>> {
         if self.take(4)? != id {
-            return Err("Se esperaba una cabecera MIDI estándar".into());
+            return Err(tr("Se esperaba una cabecera MIDI estándar").into());
         }
         let len = u32::from_be_bytes(self.take(4)?.try_into().unwrap());
         Ok(Reader(self.take(len as usize)?))
@@ -49,7 +50,7 @@ pub fn instruments(bank: &Analysis) -> Vec<Instrument> {
     for n in bank.notes.iter().filter(|n| n.keyed) {
         let entry = seen.entry((n.srcn, n.noise)).or_insert_with(|| {
             let name =
-                if n.noise { "Ruido".to_string() } else { bank.instrument_of(n.srcn).map(|g| g.short_label()).unwrap_or_else(|| "Muestra".into()) };
+                if n.noise { tr("Ruido").to_string() } else { bank.instrument_of(n.srcn).map(|g| g.short_label()).unwrap_or_else(|| tr("Muestra").into()) };
             Instrument { attack: n.clone(), percussion: bank.is_percussive(n), label: format!("{:02X} · {name}", n.srcn), voices: 0 }
         });
         entry.voices |= 1 << n.voice;
@@ -135,7 +136,7 @@ fn events(data: &[u8]) -> Res<(u16, Vec<(u64, u16, Event)>)> {
     let mut word = || header.take(2).map(|b| u16::from_be_bytes([b[0], b[1]]));
     let (format, tracks, ppq) = (word()?, word()?, word()?);
     if format > 1 || ppq == 0 || ppq >= 32768 || !(1..=512).contains(&tracks) || (format == 0 && tracks != 1) {
-        return Err("Se admiten MIDI 0 y 1 con división PPQN y entre 1 y 512 pistas".into());
+        return Err(tr("Se admiten MIDI 0 y 1 con división PPQN y entre 1 y 512 pistas").into());
     }
     let mut events = Vec::new();
     let mut total = 0;
@@ -145,10 +146,10 @@ fn events(data: &[u8]) -> Res<(u16, Vec<(u64, u16, Event)>)> {
         loop {
             total += 1;
             if total > 500_000 {
-                return Err("Demasiados eventos MIDI".into());
+                return Err(tr("Demasiados eventos MIDI").into());
             }
             tick += r.vlq()?;
-            let first = *r.0.first().ok_or("Evento incompleto")?;
+            let first = *r.0.first().ok_or(tr("Evento incompleto"))?;
             if first >= 128 {
                 status = r.byte()?;
             }
@@ -159,18 +160,18 @@ fn events(data: &[u8]) -> Res<(u16, Vec<(u64, u16, Event)>)> {
                     let d = r.take(size as usize)?;
                     if kind == 0x2f {
                         if !d.is_empty() {
-                            return Err("Fin de pista MIDI no válido".into());
+                            return Err(tr("Fin de pista MIDI no válido").into());
                         }
                         events.push((tick, track, Event::End));
                         break;
                     }
                     if kind == 0x51 {
                         let [a, b, c] = *d else {
-                            return Err("Tempo MIDI incompleto".into());
+                            return Err(tr("Tempo MIDI incompleto").into());
                         };
                         let us = u32::from_be_bytes([0, a, b, c]);
                         if us == 0 {
-                            return Err("Tempo MIDI no válido".into());
+                            return Err(tr("Tempo MIDI no válido").into());
                         }
                         events.push((tick, track, Event::Tempo(us)));
                     }
@@ -183,20 +184,20 @@ fn events(data: &[u8]) -> Res<(u16, Vec<(u64, u16, Event)>)> {
                 }
                 0xc0..=0xdf => {
                     if r.byte()? > 127 {
-                        return Err("Valor MIDI fuera de rango".into());
+                        return Err(tr("Valor MIDI fuera de rango").into());
                     }
                 }
                 0x80..=0xef => {
                     let key = r.byte()?;
                     let vel = r.byte()?;
                     if key > 127 || vel > 127 {
-                        return Err("Valor MIDI fuera de rango".into());
+                        return Err(tr("Valor MIDI fuera de rango").into());
                     }
                     if status < 0xa0 {
                         events.push((tick, track, Event::Key(status & 15, key, if status < 0x90 { 0 } else { vel })));
                     }
                 }
-                _ => return Err("Evento MIDI no admitido".into()),
+                _ => return Err(tr("Evento MIDI no admitido").into()),
             }
         }
     }
@@ -215,7 +216,7 @@ pub fn plan(data: &[u8], bank: &Analysis) -> Res<Plan> {
     for (tick, track, e) in events {
         pos += (tick - prev) as f64 * tempo as f64 * 0.032 / ppq as f64;
         if pos > 32000. * 7200. {
-            return Err("La duración excede dos horas".into());
+            return Err(tr("La duración excede dos horas").into());
         }
         let now = pos.round() as u64;
         prev = tick;
@@ -245,7 +246,7 @@ pub fn plan(data: &[u8], bank: &Analysis) -> Res<Plan> {
         }
     }
     if pending.is_empty() {
-        return Err("El MIDI no contiene notas".into());
+        return Err(tr("El MIDI no contiene notas").into());
     }
     let instruments = instruments(bank);
     let mut counts = BTreeMap::new();
@@ -338,7 +339,7 @@ impl Plan {
 pub fn midi(data: &[u8], bank: &Analysis) -> Res<Import> {
     let out = plan(data, bank)?.preview(bank);
     if out.notes.is_empty() {
-        return Err("Sin notas compatibles con este banco SPC".into());
+        return Err(tr("Sin notas compatibles con este banco SPC").into());
     }
     Ok(out)
 }

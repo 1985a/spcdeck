@@ -1,5 +1,6 @@
 //! Minimal 16-bit PCM WAV writer.
 
+use spcdeck_i18n::{tr, trf};
 use std::io::{self, Write};
 
 pub fn write_wav<W: Write>(mut w: W, sample_rate: u32, channels: u16, samples: &[i16]) -> io::Result<()> {
@@ -188,7 +189,7 @@ pub struct WavData {
 /// Read PCM (8/16/24/32-bit) or 32-bit float WAV files.
 pub fn read_wav(d: &[u8]) -> Result<WavData, String> {
     if d.len() < 12 || &d[0..4] != b"RIFF" || &d[8..12] != b"WAVE" {
-        return Err("no es un archivo WAV".into());
+        return Err(tr("no es un archivo WAV").into());
     }
     let u16_at = |p: usize| u16::from_le_bytes([d[p], d[p + 1]]);
     let u32_at = |p: usize| u32::from_le_bytes([d[p], d[p + 1], d[p + 2], d[p + 3]]);
@@ -220,14 +221,14 @@ pub fn read_wav(d: &[u8]) -> Result<WavData, String> {
         }
         p += 8 + len + (len & 1);
     }
-    let data = data.ok_or("el WAV no tiene datos")?;
+    let data = data.ok_or(tr("el WAV no tiene datos"))?;
     if channels == 0 || rate == 0 {
-        return Err("formato WAV no válido".into());
+        return Err(tr("formato WAV no válido").into());
     }
     let bps = (bits / 8) as usize;
     let frame = bps * channels as usize;
     if frame == 0 {
-        return Err("formato WAV no válido".into());
+        return Err(tr("formato WAV no válido").into());
     }
     let sample = |b: &[u8]| -> f32 {
         match (format, bits) {
@@ -240,7 +241,7 @@ pub fn read_wav(d: &[u8]) -> Result<WavData, String> {
         }
     };
     if !matches!((format, bits), (1, 8) | (1, 16) | (1, 24) | (1, 32) | (3, 32)) {
-        return Err(format!("formato WAV no soportado ({bits} bits, tipo {format})"));
+        return Err(trf!("formato WAV no soportado ({bits} bits, tipo {format})", bits, format));
     }
     let samples = data
         .chunks_exact(frame)

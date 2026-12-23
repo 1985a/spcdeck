@@ -1,10 +1,11 @@
 [package]
 name = "spc-core"
-description = "SNES SPC700 + S-DSP emulation core (no dependencies)"
+description = "SNES SPC700 + S-DSP emulation core (only its translations)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+spcdeck-i18n.workspace = true
 
 [dev-dependencies]

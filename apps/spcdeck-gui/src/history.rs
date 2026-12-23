@@ -1,4 +1,5 @@
 //! Comparable practice sessions. Older versions stored an array of plain strings.
+use spcdeck_i18n::{tr, trf};
 use crate::theme::*;
 use eframe::egui::{self, RichText};
 use serde::{Deserialize, Serialize};
@@ -138,7 +139,7 @@ impl History {
         if !self.open {
             return;
         }
-        egui::Window::new("\u{f1da}  Historial de práctica")
+        egui::Window::new(tr("\u{f1da}  Historial de práctica"))
             .open(&mut self.open)
             .fade_in(false)
             .default_pos(ctx.content_rect().center() - egui::vec2(270., 180.))
@@ -146,16 +147,16 @@ impl History {
             .resizable(true)
             .show(ctx, |ui| {
                 if let Some(e) = &self.error {
-                    ui.colored_label(RED, format!("No se pudo guardar o leer el historial · {e}"));
+                    ui.colored_label(RED, trf!("No se pudo guardar o leer el historial · {e}", e));
                 }
                 ui.horizontal_wrapped(|ui| {
-                    if self.filter.is_some() && ui.button("\u{f060}  Ver todas").clicked() {
+                    if self.filter.is_some() && ui.button(tr("\u{f060}  Ver todas")).clicked() {
                         self.filter = None;
                     }
-                    ui.weak("Compara el mismo pasaje, mano, nivel, modo y tempo.");
+                    ui.weak(tr("Compara el mismo pasaje, mano, nivel, modo y tempo."));
                 });
                 if self.rows.is_empty() {
-                    ui.label("Termina un ejercicio para registrar tus resultados.");
+                    ui.label(tr("Termina un ejercicio para registrar tus resultados."));
                 }
                 let mut filter = None;
                 egui::ScrollArea::vertical().max_height(400.).show(ui, |ui| {
@@ -173,22 +174,19 @@ impl History {
                                     ui.label(RichText::new(format!("{:.1} %", s.accuracy)).strong().color(ACCENT));
                                     if let Some(old) = Self::previous(&self.rows, i, c) {
                                         let d = s.accuracy - old;
-                                        ui.colored_label(if d >= 0. { GREEN } else { YELLOW }, format!("{d:+.1} puntos"))
-                                            .on_hover_text("Cambio frente a tu práctica anterior con los mismos ajustes");
+                                        ui.colored_label(if d >= 0. { GREEN } else { YELLOW }, trf!("{d} puntos", d = format!("{d:+.1}")))
+                                            .on_hover_text(tr("Cambio frente a tu práctica anterior con los mismos ajustes"));
                                     }
-                                    if self.filter.is_none() && ui.small_button("\u{f0b0}  Comparar").clicked() {
+                                    if self.filter.is_none() && ui.small_button(tr("\u{f0b0}  Comparar")).clicked() {
                                         filter = Some(c.clone());
                                     }
                                 });
                                 let range = c.range.map_or(String::new(), |(a, b)| {
                                     format!(" · {}–{}", spcdeck_engine::format_time(a), spcdeck_engine::format_time(b))
                                 });
-                                ui.label(format!("{} · {} · {} · {} %{}", c.hand, c.level, c.mode, c.tempo, range));
-                                let timing = s.timing.map_or(String::new(), |v| format!(" · ±{v:.0} ms"));
-                                ui.label(format!(
-                                    "Aciertos {} · Errores {} · Omitidas {} · Mejor racha {}{}",
-                                    s.hits, s.wrong, s.missed, s.best, timing
-                                ));
+                                ui.label(format!("{} · {} · {} · {} %{}", shown(&c.hand), shown(&c.level), shown(&c.mode), c.tempo, range));
+                                let timing = s.timing.map_or(String::new(), |v| trf!(" · ±{v} ms", v = format!("{:.0}", v)));
+                                ui.label(trf!("Aciertos {} · Errores {} · Omitidas {} · Mejor racha {}{timing}", s.hits, s.wrong, s.missed, s.best, timing));
                                 ui.weak(&s.when);
                             }
                             _ => {}
@@ -199,6 +197,15 @@ impl History {
                     self.filter = filter;
                 }
             });
+    }
+}
+
+/// A stored condition (kept in Spanish so sessions compare across languages)
+/// in the language in use.
+fn shown(stored: &str) -> String {
+    match stored.strip_prefix("Canal ") {
+        Some(n) => trf!("Canal {}", n),
+        None => spcdeck_i18n::tr_owned(stored),
     }
 }
 

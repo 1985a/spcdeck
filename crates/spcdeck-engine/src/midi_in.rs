@@ -1,6 +1,7 @@
 //! MIDI keyboard input (ALSA sequencer through `midir`), with hot-plug: when no
 //! keyboard is connected the ports are scanned again every couple of seconds.
 
+use spcdeck_i18n::tr;
 use midir::{Ignore, MidiInput, MidiInputConnection};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -86,7 +87,7 @@ impl MidiKeyboard {
 
     /// Names of the MIDI inputs available now.
     pub fn ports() -> Result<Vec<String>, String> {
-        let input = MidiInput::new("SPC Deck").map_err(|e| e.to_string())?;
+        let input = MidiInput::new(tr("SPC Deck")).map_err(|e| e.to_string())?;
         Ok(input.ports().iter().filter_map(|p| input.port_name(p).ok()).collect())
     }
 
@@ -108,11 +109,11 @@ impl MidiKeyboard {
     /// Connect to `wanted` (or the first keyboard). Returns the port name.
     pub fn connect(&mut self) -> Result<String, String> {
         self.disconnect();
-        let mut input = MidiInput::new("SPC Deck").map_err(|e| e.to_string())?;
+        let mut input = MidiInput::new(tr("SPC Deck")).map_err(|e| e.to_string())?;
         input.ignore(Ignore::All);
         let ports = input.ports();
         let names = ports.iter().map(|p| input.port_name(p).unwrap_or_default()).collect::<Vec<_>>();
-        let index = choose_port(&names, self.wanted.as_deref()).ok_or("no hay ningún teclado MIDI conectado")?;
+        let index = choose_port(&names, self.wanted.as_deref()).ok_or(tr("no hay ningún teclado MIDI conectado"))?;
         let port = ports[index].clone();
         let name = input.port_name(&port).unwrap_or_else(|_| "MIDI".into());
         let tx = self.tx.clone();
@@ -152,7 +153,7 @@ impl MidiKeyboard {
                     let name = name.clone();
                     if !Self::ports().is_ok_and(|list| list.contains(&name)) {
                         self.disconnect();
-                        self.error = Some("Teclado MIDI desconectado".into());
+                        self.error = Some(tr("Teclado MIDI desconectado").into());
                     }
                 }
             }

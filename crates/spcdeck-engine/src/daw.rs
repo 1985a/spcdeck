@@ -4,6 +4,7 @@
 //! samples and for General MIDI; the samples as a SoundFont bank, SFZ files and
 //! looped WAVs; the echo settings; and a guide (LEEME.txt) plus info.json.
 
+use spcdeck_i18n::{tr, trf};
 use crate::export::decoded_samples;
 use crate::player::{LoopMode, PlaybackSettings, Player, Song};
 use crate::resample::resample;
@@ -78,15 +79,15 @@ fn main_sample(a: &Analysis, voice: u8) -> Option<u8> {
 }
 
 fn instrument_name(a: &Analysis, srcn: u8) -> String {
-    a.instrument_of(srcn).map(|g| g.kind.name().to_string()).unwrap_or_else(|| "Muestra".into())
+    a.instrument_of(srcn).map(|g| g.kind.name().to_string()).unwrap_or_else(|| tr("Muestra").into())
 }
 
 fn voice_label(a: &Analysis, voice: u8) -> String {
     let uses_noise = a.notes.iter().any(|n| n.voice == voice && n.noise);
     match main_sample(a, voice) {
         Some(s) => instrument_name(a, s),
-        None if uses_noise => "Ruido".into(),
-        None => "Canal".into(),
+        None if uses_noise => tr("Ruido").into(),
+        None => tr("Canal").into(),
     }
 }
 
@@ -122,19 +123,19 @@ fn markers(a: &Analysis, loops: u32, end: u64) -> Vec<(u64, String)> {
     match a.song_loop {
         Some(l) => {
             if l.start > 0 {
-                m.push((0, "Intro".to_string()));
+                m.push((0, tr("Intro").to_string()));
             }
             for k in 0..loops.max(1) as u64 {
                 let at = l.start + k * l.length;
                 if at < end {
-                    m.push((at, format!("Vuelta {} del bucle", k + 1)));
+                    m.push((at, trf!("Vuelta {} del bucle", k + 1)));
                 }
             }
-            m.push((end, "Fin".to_string()));
+            m.push((end, tr("Fin").to_string()));
         }
         None => {
-            m.push((0, "Inicio".to_string()));
-            m.push((end, "Fin".to_string()));
+            m.push((0, tr("Inicio").to_string()));
+            m.push((end, tr("Fin").to_string()));
         }
     }
     m
@@ -225,7 +226,7 @@ fn instruments(song: &Song, a: &Analysis) -> (Vec<Instrument>, BTreeMap<u8, u8>,
     }
     let noise = a.notes.iter().any(|n| n.noise).then(|| {
         list.push(Instrument {
-            name: "Ruido".into(),
+            name: tr("Ruido").into(),
             pcm: noise_sample(),
             rate: SR,
             loop_start: Some(0),
@@ -241,12 +242,12 @@ fn instruments(song: &Song, a: &Analysis) -> (Vec<Instrument>, BTreeMap<u8, u8>,
 /// Write the package into `dir` (created if needed). `cancel` stops between renders.
 pub fn export_daw(dir: &Path, song: &Arc<Song>, a: &Arc<Analysis>, opts: &DawOptions, cancel: &AtomicBool) -> io::Result<DawReport> {
     if !(8000..=192000).contains(&opts.rate) {
-        return Err(io::Error::other("Frecuencia fuera del rango de exportación"));
+        return Err(io::Error::other(tr("Frecuencia fuera del rango de exportación")));
     }
     let audio_dir = dir.join("Audio");
     let midi_dir = dir.join("MIDI");
-    let ins_dir = dir.join("Instrumentos");
-    let wav_dir = ins_dir.join("Muestras");
+    let ins_dir = dir.join(tr("Instrumentos"));
+    let wav_dir = ins_dir.join(tr("Muestras"));
     let sfz_dir = ins_dir.join("SFZ");
     for d in [&audio_dir, &midi_dir, &wav_dir, &sfz_dir, &dir.join("Original")] {
         std::fs::create_dir_all(d)?;
@@ -260,9 +261,9 @@ pub fn export_daw(dir: &Path, song: &Arc<Song>, a: &Arc<Analysis>, opts: &DawOpt
     let names: Vec<String> = parts
         .iter()
         .map(|p| match p {
-            Part::Mix => "00 Mezcla completa".to_string(),
-            Part::Echo => format!("{:02} Eco (retorno)", voices.len() + 1),
-            Part::Dry(v) => format!("{:02} Canal {} - {} (seco)", v + 1, v + 1, file_name(&voice_label(a, *v))),
+            Part::Mix => tr("00 Mezcla completa").to_string(),
+            Part::Echo => trf!("{} Eco (retorno)", format!("{:02}", voices.len() + 1)),
+            Part::Dry(v) => trf!("{} Canal {} - {} (seco)", format!("{:02}", v + 1), v + 1, file_name(&voice_label(a, *v))),
         })
         .collect();
 
@@ -314,7 +315,7 @@ pub fn export_daw(dir: &Path, song: &Arc<Song>, a: &Arc<Analysis>, opts: &DawOpt
         return Err(e);
     }
     if cancel.load(Ordering::Relaxed) {
-        return Err(io::Error::other("Exportación detenida"));
+        return Err(io::Error::other(tr("Exportación detenida")));
     }
     let mix = mix.into_inner().unwrap();
     let sum = sum.into_inner().unwrap();
@@ -338,10 +339,10 @@ pub fn export_daw(dir: &Path, song: &Arc<Song>, a: &Arc<Analysis>, opts: &DawOpt
     for (k, i) in ins.iter().enumerate() {
         let name = file_name(&i.name);
         save_wav_looped(&wav_dir.join(format!("{name}.wav")), i.rate, &i.pcm, i.loop_start, Some(i.root_key))?;
-        save_sfz(&sfz_dir.join(format!("{name}.sfz")), i, &format!("../Muestras/{name}.wav"))?;
+        save_sfz(&sfz_dir.join(format!("{name}.sfz")), i, &format!("../{}/{name}.wav", tr("Muestras")))?;
         sample_files.push((k, name));
     }
-    let comment = format!("{} · {} · exportado con SPC Deck", title, song.spc.tags.game);
+    let comment = trf!("{title} · {} · exportado con SPC Deck", title, song.spc.tags.game);
     save_sf2(&ins_dir.join(format!("{base}.sf2")), &title, &comment, &ins)?;
 
     // MIDI, aligned with the audio from time zero.
@@ -354,9 +355,9 @@ pub fn export_daw(dir: &Path, song: &Arc<Song>, a: &Arc<Analysis>, opts: &DawOpt
         end: Some(frames),
         ..Default::default()
     };
-    std::fs::write(midi_dir.join(format!("{base} - instrumentos originales.mid")), export_midi(a, &song.spc.tags, &bank))?;
+    std::fs::write(midi_dir.join(trf!("{base} - instrumentos originales.mid", base)), export_midi(a, &song.spc.tags, &bank))?;
     let gm = MidiOptions { loops: opts.loops, markers: marks.clone(), end: Some(frames), ..Default::default() };
-    std::fs::write(midi_dir.join(format!("{base} - General MIDI.mid")), export_midi(a, &song.spc.tags, &gm))?;
+    std::fs::write(midi_dir.join(trf!("{base} - General MIDI.mid", base)), export_midi(a, &song.spc.tags, &gm))?;
     std::fs::write(dir.join("Original").join(format!("{base}.spc")), song.spc.to_bytes())?;
 
     // Echo settings where the loop starts (drivers often set them after the first notes).
@@ -364,19 +365,19 @@ pub fn export_daw(dir: &Path, song: &Arc<Song>, a: &Arc<Analysis>, opts: &DawOpt
     let echo = echo_state(song, echo_at.max(SR as u64 / 2));
 
     let bpm = a.bpm.unwrap_or(120.0);
-    let csv: String = std::iter::once("Marcador;Segundos;Muestra a la frecuencia exportada;Compás (4/4)".to_string())
+    let csv: String = std::iter::once(tr("Marcador;Segundos;Muestra a la frecuencia exportada;Compás (4/4)").to_string())
         .chain(marks.iter().map(|(at, name)| {
             let beats = seconds(*at) * bpm / 60.0;
             format!("{name};{:.6};{};{:.2}", seconds(*at), at * opts.rate as u64 / SR as u64, 1.0 + beats / 4.0)
         }))
         .collect::<Vec<_>>()
         .join("\n");
-    std::fs::write(dir.join("marcadores.csv"), csv + "\n")?;
+    std::fs::write(dir.join(tr("marcadores.csv")), csv + "\n")?;
 
     let info = info_json(song, a, opts, &names, &peaks, &echo, &ins, &srcns, noise_program, frames, (sum_error, clipped), &marks);
     std::fs::write(dir.join("info.json"), serde_json::to_string_pretty(&info).unwrap_or_default())?;
     let guide = leeme(song, a, opts, &names, &peaks, &echo, &ins, &sample_files, frames, (sum_error, clipped), &marks, &base);
-    std::fs::write(dir.join("LEEME.txt"), guide)?;
+    std::fs::write(dir.join(tr("LEEME.txt")), guide)?;
 
     Ok(DawReport {
         dir: dir.to_path_buf(),
@@ -406,20 +407,20 @@ fn info_json(
 ) -> serde_json::Value {
     let t = &song.spc.tags;
     serde_json::json!({
-        "programa": format!("SPC Deck {}", env!("CARGO_PKG_VERSION")),
+        "programa": trf!("SPC Deck {}", env!("CARGO_PKG_VERSION")),
         "titulo": song.title(),
         "juego": t.game,
         "autor": t.artist,
         "audio": {
             "frecuencia_hz": opts.rate,
             "frecuencia_original_hz": SR,
-            "formato": match opts.format { StudioFormat::Float32 => "WAV 32 bits coma flotante", StudioFormat::Pcm24 => "WAV 24 bits PCM" },
+            "formato": match opts.format { StudioFormat::Float32 => tr("WAV 32 bits coma flotante"), StudioFormat::Pcm24 => tr("WAV 24 bits PCM") },
             "duracion_s": seconds(frames),
             "vueltas_del_bucle": opts.loops,
             "suma_de_pistas_frente_a_mezcla_max_lsb16": sum_error,
             "muestras_recortadas_por_el_chip_en_la_mezcla": clipped,
             "pistas": names.iter().enumerate().map(|(i, n)| serde_json::json!({
-                "archivo": format!("Audio/{n}.wav"),
+                "archivo": trf!("Audio/{n}.wav", n),
                 "pico_dbfs": peaks.iter().find(|p| p.0 == i).map(|p| if p.1.is_finite() { (p.1 * 10.0).round() / 10.0 } else { -999.0 }),
             })).collect::<Vec<_>>(),
         },
@@ -471,113 +472,88 @@ fn leeme(
         s.push_str(&x);
         s.push('\n');
     };
-    line(format!("PAQUETE PARA DAW · {}", song.title()));
-    for (k, v) in [("Juego", &t.game), ("Autor", &t.artist)] {
+    line(trf!("PAQUETE PARA DAW · {}", song.title()));
+    for (k, v) in [(tr("Juego"), &t.game), (tr("Autor"), &t.artist)] {
         if !v.is_empty() {
             line(format!("{k}: {v}"));
         }
     }
-    line(format!("Exportado con SPC Deck {}", env!("CARGO_PKG_VERSION")));
+    line(trf!("Exportado con SPC Deck {}", env!("CARGO_PKG_VERSION")));
     line(String::new());
-    line("DATOS PARA EL PROYECTO".into());
-    let bpm = a.bpm.map(|b| format!("{b:.2} BPM (estimado; si la rejilla no cuadra, ajústalo a oído)")).unwrap_or("desconocido (el MIDI usa 120)".into());
-    line(format!("- Tempo: {bpm}. Compás 4/4."));
+    line(tr("DATOS PARA EL PROYECTO").into());
+    let bpm = a.bpm.map(|b| trf!("{b} BPM (estimado; si la rejilla no cuadra, ajústalo a oído)", b = format!("{:.2}", b))).unwrap_or(tr("desconocido (el MIDI usa 120)").into());
+    line(trf!("- Tempo: {bpm}. Compás 4/4.", bpm));
     let fmt = match opts.format {
-        StudioFormat::Float32 => "32 bits en coma flotante",
-        StudioFormat::Pcm24 => "24 bits",
+        StudioFormat::Float32 => tr("32 bits en coma flotante"),
+        StudioFormat::Pcm24 => tr("24 bits"),
     };
-    line(format!("- Audio: WAV estéreo de {fmt} a {} Hz. Duración {:.3} s.", opts.rate, seconds(frames)));
+    line(trf!("- Audio: WAV estéreo de {fmt} a {} Hz. Duración {} s.", fmt, opts.rate, format!("{:.3}", seconds(frames))));
     match a.song_loop {
-        Some(l) => line(format!(
-            "- Bucle: empieza en {:.3} s y dura {:.3} s. Hay {} vuelta(s). La última vuelta se puede repetir sin cortes: termina exactamente donde empieza.",
-            seconds(l.start),
-            seconds(l.length),
-            opts.loops
-        )),
-        None if a.end.is_some() => line("- La canción no tiene bucle: termina por sí sola.".into()),
+        Some(l) => line(trf!("- Bucle: empieza en {} s y dura {} s. Hay {} vuelta(s). La última vuelta se puede repetir sin cortes: termina exactamente donde empieza.", format!("{:.3}", seconds(l.start)), format!("{:.3}", seconds(l.length)), opts.loops)),
+        None if a.end.is_some() => line(tr("- La canción no tiene bucle: termina por sí sola.").into()),
         None => {
             let fade = song.spc.tagged_length().map(|t| t.1).unwrap_or(8.0);
-            line(format!(
-                "- No se detectó bucle: dura lo que indican sus etiquetas{}.",
-                if fade > 0.0 { format!(", con un fundido final de {fade:.1} s en todas las pistas") } else { String::new() }
-            ))
+            line(trf!("- No se detectó bucle: dura lo que indican sus etiquetas{}.", if fade > 0.0 { trf!(", con un fundido final de {fade} s en todas las pistas", fade = format!("{:.1}", fade)) } else { String::new() }))
         }
     }
-    line("- Marcadores (también dentro de cada WAV, en el MIDI y en marcadores.csv):".into());
+    line(tr("- Marcadores (también dentro de cada WAV, en el MIDI y en marcadores.csv):").into());
     for (at, n) in marks {
         line(format!("    {:>9.3} s  {n}", seconds(*at)));
     }
     line(String::new());
-    line("CÓMO EMPEZAR EN CUALQUIER DAW (Reaper, FL Studio, Ableton, Cubase, Logic, Bitwig, Studio One, Ardour, LMMS…)".into());
-    line("1. Crea un proyecto a la frecuencia de los WAV y pon el tempo indicado arriba.".into());
-    line("2. Arrastra todos los archivos de Audio/ al compás 1 (tiempo 0). Están alineados entre sí y con el MIDI.".into());
-    line("3. Silencia «00 Mezcla completa»: es la referencia. Las pistas «(seco)» más «Eco (retorno)» suman esa mezcla (ver la comprobación más abajo).".into());
-    line("4. Mezcla cada canal a tu gusto. Sustituye el eco del SNES por tus propios efectos o recréalo con los datos de abajo.".into());
-    line("5. Para tocar las partes con otros sonidos, importa los MIDI de MIDI/ (una pista por canal del SNES).".into());
+    line(tr("CÓMO EMPEZAR EN CUALQUIER DAW (Reaper, FL Studio, Ableton, Cubase, Logic, Bitwig, Studio One, Ardour, LMMS…)").into());
+    line(tr("1. Crea un proyecto a la frecuencia de los WAV y pon el tempo indicado arriba.").into());
+    line(tr("2. Arrastra todos los archivos de Audio/ al compás 1 (tiempo 0). Están alineados entre sí y con el MIDI.").into());
+    line(tr("3. Silencia «00 Mezcla completa»: es la referencia. Las pistas «(seco)» más «Eco (retorno)» suman esa mezcla (ver la comprobación más abajo).").into());
+    line(tr("4. Mezcla cada canal a tu gusto. Sustituye el eco del SNES por tus propios efectos o recréalo con los datos de abajo.").into());
+    line(tr("5. Para tocar las partes con otros sonidos, importa los MIDI de MIDI/ (una pista por canal del SNES).").into());
     line(String::new());
-    line("PISTAS DE AUDIO".into());
+    line(tr("PISTAS DE AUDIO").into());
     for (i, n) in names.iter().enumerate() {
         let peak = peaks.iter().find(|p| p.0 == i).map(|p| p.1).unwrap_or(f64::NEG_INFINITY);
-        let peak = if peak.is_finite() { format!("pico {peak:.1} dBFS") } else { "silencio".into() };
-        line(format!("- Audio/{n}.wav  ({peak})"));
+        let peak = if peak.is_finite() { trf!("pico {peak} dBFS", peak = format!("{:.1}", peak)) } else { tr("silencio").into() };
+        line(trf!("- Audio/{n}.wav  ({peak})", n, peak));
     }
-    line(format!(
-        "- Comprobación: las pistas «(seco)» más el eco suman la mezcla con una diferencia máxima de {sum_error:.0} pasos de 16 bits{}.",
-        if sum_error == 0.0 { " (exacta)".to_string() } else { ", por el redondeo del volumen principal en cada pista: inaudible".to_string() }
-    ));
+    line(trf!("- Comprobación: las pistas «(seco)» más el eco suman la mezcla con una diferencia máxima de {sum_error} pasos de 16 bits{}.", sum_error = format!("{:.0}", sum_error), if sum_error == 0.0 { tr(" (exacta)").to_string() } else { tr(", por el redondeo del volumen principal en cada pista: inaudible").to_string() }));
     if clipped > 0 {
-        line(format!(
-            "- En {clipped} muestras ({:.3} s en total) el propio chip recortó la mezcla original porque la suma de las voces saturó. Las pistas por separado no tienen ese recorte: al mezclarlas en el DAW, con margen, desaparece.",
-            clipped as f64 / 2.0 / SR as f64
-        ));
+        line(trf!("- En {clipped} muestras ({} s en total) el propio chip recortó la mezcla original porque la suma de las voces saturó. Las pistas por separado no tienen ese recorte: al mezclarlas en el DAW, con margen, desaparece.", clipped, format!("{:.3}", clipped as f64 / 2.0 / SR as f64)));
     }
-    line("- Es la salida del chip tal cual: sin el mezclador, los efectos ni el volumen de SPC Deck, con la panorámica y los volúmenes que fija el propio juego.".into());
-    line("- No lleva el filtro analógico de la consola. Para que suene como en una Super Nintendo, pon un paso bajo suave hacia 11,5 kHz en el bus maestro.".into());
+    line(tr("- Es la salida del chip tal cual: sin el mezclador, los efectos ni el volumen de SPC Deck, con la panorámica y los volúmenes que fija el propio juego.").into());
+    line(tr("- No lleva el filtro analógico de la consola. Para que suene como en una Super Nintendo, pon un paso bajo suave hacia 11,5 kHz en el bus maestro.").into());
     if opts.rate != SR {
-        line(format!(
-            "- El chip genera 16 bits a {SR} Hz. Se ha convertido a {} Hz con un filtro sinc de alta calidad: no añade detalle, pero evita conversiones en el DAW.",
-            opts.rate
-        ));
+        line(trf!("- El chip genera 16 bits a {SR} Hz. Se ha convertido a {} Hz con un filtro sinc de alta calidad: no añade detalle, pero evita conversiones en el DAW.", SR, opts.rate));
     }
     line(String::new());
     line("MIDI".into());
-    line(format!("- MIDI/{base} - instrumentos originales.mid: cada canal del SNES en su canal MIDI (1-8), con cambios de programa que eligen el instrumento del banco Instrumentos/{base}.sf2. Las notas están a la altura real que suena cada muestra."));
-    line(format!("- MIDI/{base} - General MIDI.mid: los mismos canales con instrumentos General MIDI estimados y la percusión en el canal 10, para librerías orquestales o sintetizadores."));
-    line("- El MIDI no recoge vibratos, portamentos ni cambios de volumen dentro de una nota; esos detalles están en el audio.".into());
+    line(trf!("- MIDI/{base} - instrumentos originales.mid: cada canal del SNES en su canal MIDI (1-8), con cambios de programa que eligen el instrumento del banco Instrumentos/{base}.sf2. Las notas están a la altura real que suena cada muestra.", base));
+    line(trf!("- MIDI/{base} - General MIDI.mid: los mismos canales con instrumentos General MIDI estimados y la percusión en el canal 10, para librerías orquestales o sintetizadores.", base));
+    line(tr("- El MIDI no recoge vibratos, portamentos ni cambios de volumen dentro de una nota; esos detalles están en el audio.").into());
     line(String::new());
-    line("INSTRUMENTOS".into());
-    line(format!("- Instrumentos/{base}.sf2: banco SoundFont con todas las muestras (programa = número de la lista). Ábrelo con cualquier reproductor SF2 (Fruity Soundfont Player, sfizz, Polyphone, el sampler de tu DAW…)."));
-    line("- Instrumentos/SFZ/*.sfz: un instrumento por muestra, para sfizz (gratuito, VST3/AU/LV2), Sforzando, TAL-Sampler, Bitwig o Kontakt.".into());
-    line("- Instrumentos/Muestras/*.wav: las muestras a 32 kHz, 16 bits, con punto de bucle y nota raíz en el propio WAV (chunk smpl).".into());
-    line("- La envolvente de cada instrumento se aproxima a la ADSR/GAIN que usa el juego con más frecuencia. La afinación sale del análisis; si alguna suena desafinada, corrige su nota raíz en el sampler.".into());
+    line(tr("INSTRUMENTOS").into());
+    line(trf!("- Instrumentos/{base}.sf2: banco SoundFont con todas las muestras (programa = número de la lista). Ábrelo con cualquier reproductor SF2 (Fruity Soundfont Player, sfizz, Polyphone, el sampler de tu DAW…).", base));
+    line(tr("- Instrumentos/SFZ/*.sfz: un instrumento por muestra, para sfizz (gratuito, VST3/AU/LV2), Sforzando, TAL-Sampler, Bitwig o Kontakt.").into());
+    line(tr("- Instrumentos/Muestras/*.wav: las muestras a 32 kHz, 16 bits, con punto de bucle y nota raíz en el propio WAV (chunk smpl).").into());
+    line(tr("- La envolvente de cada instrumento se aproxima a la ADSR/GAIN que usa el juego con más frecuencia. La afinación sale del análisis; si alguna suena desafinada, corrige su nota raíz en el sampler.").into());
     for (k, name) in sample_files {
         let i = &ins[*k];
-        line(format!(
-            "    programa {k:>3}  {name}  (raíz {} {:+} cents{})",
-            spc_tools::notes::note_name_ascii(i.root_key as i32, spc_tools::Notation::English),
-            i.cents,
-            if i.loop_start.is_some() { ", con bucle" } else { "" }
-        ));
+        line(trf!("    programa {k}  {name}  (raíz {} {} cents{})", k = format!("{:>3}", k), name, spc_tools::notes::note_name_ascii(i.root_key as i32, spc_tools::Notation::English), format!("{:+}", i.cents), if i.loop_start.is_some() { tr(", con bucle") } else { "" }));
     }
     line(String::new());
-    line(format!("ECO DEL SNES (registros a {:.2} s)", seconds(echo.at)));
+    line(trf!("ECO DEL SNES (registros a {} s)", format!("{:.2}", seconds(echo.at))));
     if echo.writes && echo.delay_ms > 0 && !echo.voices.is_empty() {
-        line(format!("- Retardo: {} ms. Realimentación: {:.0} %.", echo.delay_ms, echo.feedback * 100.0));
-        line(format!("- Volumen del eco: L {:.0} %, R {:.0} %. Volumen principal: L {:.0} %, R {:.0} %.", echo.volume.0 * 100.0, echo.volume.1 * 100.0, echo.main_volume.0 * 100.0, echo.main_volume.1 * 100.0));
-        line(format!("- Canales que envían al eco: {}.", echo.voices.iter().map(|v| (v + 1).to_string()).collect::<Vec<_>>().join(", ")));
-        line(format!(
-            "- Filtro FIR de 8 coeficientes (aplicado a la señal que vuelve, /128): {}.",
-            echo.fir.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(", ")
-        ));
-        line("- Para recrearlo: un delay con ese tiempo y esa realimentación, en un envío desde esos canales; el FIR equivale a un ecualizador sobre las repeticiones.".into());
+        line(trf!("- Retardo: {} ms. Realimentación: {} %.", echo.delay_ms, format!("{:.0}", echo.feedback * 100.0)));
+        line(trf!("- Volumen del eco: L {} %, R {} %. Volumen principal: L {} %, R {} %.", format!("{:.0}", echo.volume.0 * 100.0), format!("{:.0}", echo.volume.1 * 100.0), format!("{:.0}", echo.main_volume.0 * 100.0), format!("{:.0}", echo.main_volume.1 * 100.0)));
+        line(trf!("- Canales que envían al eco: {}.", echo.voices.iter().map(|v| (v + 1).to_string()).collect::<Vec<_>>().join(", ")));
+        line(trf!("- Filtro FIR de 8 coeficientes (aplicado a la señal que vuelve, /128): {}.", echo.fir.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(", ")));
+        line(tr("- Para recrearlo: un delay con ese tiempo y esa realimentación, en un envío desde esos canales; el FIR equivale a un ecualizador sobre las repeticiones.").into());
     } else {
-        line("- En ese punto el eco está apagado o sin canales; la pista de eco puede estar en silencio.".into());
+        line(tr("- En ese punto el eco está apagado o sin canales; la pista de eco puede estar en silencio.").into());
     }
-    line("- Los valores pueden cambiar durante la canción: la pista «Eco (retorno)» es la referencia exacta.".into());
+    line(tr("- Los valores pueden cambiar durante la canción: la pista «Eco (retorno)» es la referencia exacta.").into());
     line(String::new());
-    line("OTROS ARCHIVOS".into());
-    line(format!("- Original/{base}.spc: la canción tal como se exportó, por si hay que repetir algo."));
-    line("- info.json: los mismos datos en formato legible por programas.".into());
+    line(tr("OTROS ARCHIVOS").into());
+    line(trf!("- Original/{base}.spc: la canción tal como se exportó, por si hay que repetir algo.", base));
+    line(tr("- info.json: los mismos datos en formato legible por programas.").into());
     s
 }
 

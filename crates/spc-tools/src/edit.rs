@@ -1,6 +1,7 @@
 //! Edits applied to an SPC snapshot itself (the game's own music driver keeps
 //! playing): replacing an instrument with a WAV.
 
+use spcdeck_i18n::{tr, trf};
 use crate::analysis::{analyze, estimate_pitch, AnalysisOptions};
 use crate::arrange::{Globals, RamMap};
 use crate::wav::WavData;
@@ -60,7 +61,7 @@ pub struct Replaced {
 /// same notes as the original instrument. `base_hz` = the original's tuning.
 pub fn replace_sample(spc: &SpcFile, srcn: u8, wav: &WavData, base_hz: Option<f64>) -> Result<Replaced, String> {
     if wav.rate == 0 || wav.samples.is_empty() {
-        return Err("El WAV está vacío o no tiene frecuencia válida".into());
+        return Err(tr("El WAV está vacío o no tiene frecuencia válida").into());
     }
     let dir = spc.dsp[0x5D] as usize * 0x100;
     let entry = (dir + srcn as usize * 4) & 0xFFFF;
@@ -89,11 +90,11 @@ pub fn replace_sample(spc: &SpcFile, srcn: u8, wav: &WavData, base_hz: Option<f6
     let mut trimmed = false;
     let pad = loop_start.map_or(0, |l| (16 - l % 16) % 16);
     if pcm.is_empty() || max_samples == 0 {
-        return Err("No hay suficientes muestras o espacio libre para este WAV".into());
+        return Err(tr("No hay suficientes muestras o espacio libre para este WAV").into());
     }
     if pcm.len() + pad > max_samples {
         if loop_start.is_some() {
-            return Err(format!("El WAV con bucle es demasiado largo para la memoria libre ({} bytes)", free_len));
+            return Err(trf!("El WAV con bucle es demasiado largo para la memoria libre ({free_len} bytes)", free_len));
         }
         pcm.truncate(max_samples);
         // Short fade so the cut doesn't click.
@@ -107,7 +108,7 @@ pub fn replace_sample(spc: &SpcFile, srcn: u8, wav: &WavData, base_hz: Option<f6
     let pcm16: Vec<i16> = pcm.iter().map(|v| v.round().clamp(-32768.0, 32767.0) as i16).collect();
     let (brr, loop_off) = encode(&pcm16, loop_start);
     if brr.len() > free_len {
-        return Err("No hay memoria libre suficiente para este WAV".into());
+        return Err(tr("No hay memoria libre suficiente para este WAV").into());
     }
     let mut out = spc.clone();
     out.ram[free_at..free_at + brr.len()].copy_from_slice(&brr);

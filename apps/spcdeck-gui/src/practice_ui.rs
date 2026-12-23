@@ -1,6 +1,7 @@
 //! Piano practice in the "Aprender" tab: input from a MIDI keyboard, the
 //! computer keyboard or the mouse; toolbar, score and keyboard highlights.
 
+use spcdeck_i18n::{tk, tr, trf};
 use crate::app::{DeckApp, Tab};
 use crate::history::{Conditions, History};
 use crate::theme::*;
@@ -17,8 +18,8 @@ use std::{
     sync::{Arc, Weak},
     time::Duration,
 };
-const LEVELS: [(&str, f64, f64, u64); 3] = [("Inicial", 0.5, 0.32, 2), ("Intermedio", 0.75, 0.2, 4), ("Avanzado", 1., 0.12, 8)];
-const HANDS: [&str; 4] = ["Melodía", "Izquierda", "Derecha", "Ambas"];
+const LEVELS: [(&str, f64, f64, u64); 3] = [(tk("Inicial"), 0.5, 0.32, 2), (tk("Intermedio"), 0.75, 0.2, 4), (tk("Avanzado"), 1., 0.12, 8)];
+const HANDS: [&str; 4] = [tk("Melodía"), tk("Izquierda"), tk("Derecha"), tk("Ambas")];
 
 /// Computer keys laid out like a piano (tracker style): bottom row from the base
 /// note, top row an octave higher.
@@ -225,8 +226,8 @@ impl DeckApp {
             song: self.engine.practice_identity().1,
             hand,
             voices,
-            level: p.level.map_or("Libre", |i| LEVELS[i].0).into(),
-            mode: p.practice.mode.name().into(),
+            level: p.level.map_or(tk("Libre"), |i| LEVELS[i].0).into(),
+            mode: p.practice.mode.key().into(),
             tempo: (s.tempo * 100.).round() as u16,
             speed: (s.speed * 100.).round() as u16,
             transpose: s.pitch_semitones,
@@ -239,7 +240,7 @@ impl DeckApp {
         if let Some(context) = p.conditions.take() {
             if let Err(e) = p.history.log(&p.last_song, context, &p.practice.stats) {
                 p.history.error = Some(e.to_string());
-                self.flash(format!("Error al guardar la práctica · {e}"));
+                self.flash(trf!("Error al guardar la práctica · {e}", e));
             }
         }
     }
@@ -321,11 +322,11 @@ impl DeckApp {
 
     fn begin_exercise(&mut self, i: usize) {
         if self.practice_voices().is_empty() {
-            self.flash("Elige una mano o un canal con notas");
+            self.flash(tr("Elige una mano o un canal con notas"));
             return;
         }
         if !self.engine.analysis.as_ref().is_some_and(|a| a.complete) {
-            self.flash("Espera a que termine el análisis para iniciar el ejercicio");
+            self.flash(tr("Espera a que termine el análisis para iniciar el ejercicio"));
             return;
         }
         let (_, tempo, window, bars) = LEVELS[i];
@@ -353,17 +354,17 @@ impl DeckApp {
             return;
         };
         let Some(a) = self.engine.analysis.as_deref().filter(|a| a.complete) else {
-            self.flash("Espera a que termine el análisis");
+            self.flash(tr("Espera a que termine el análisis"));
             return;
         };
         let voices = self.practice_voices();
         let result = score::exercise(a, &voices, start, end);
-        let Some(p) = rfd::FileDialog::new().add_filter("Partitura", &[ext]).set_file_name(format!("ejercicio.{ext}")).save_file() else {
+        let Some(p) = rfd::FileDialog::new().add_filter(tr("Partitura"), &[ext]).set_file_name(format!("{}.{ext}", tr("ejercicio"))).save_file() else {
             return;
         };
         let title = format!("{} - {}", self.practice.last_song, self.conditions(voices).hand);
         if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
-            self.flash(format!("Usa la extensión .{ext}"));
+            self.flash(trf!("Usa la extensión .{ext}", ext));
             return;
         }
         let path = p;
@@ -374,7 +375,7 @@ impl DeckApp {
             self.engine.settings.pitch_semitones,
             self.engine.settings.tempo * self.engine.settings.speed,
         ) {
-            Ok(()) => self.flash(format!("Partitura guardada en {}", path.display())),
+            Ok(()) => self.flash(trf!("Partitura guardada en {}", path.display())),
             Err(e) => self.flash(e.to_string()),
         }
     }
@@ -382,56 +383,52 @@ impl DeckApp {
     /// Second toolbar row of the learning view.
     pub fn practice_toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.menu_button("\u{f256}  Manos  \u{f0d7}", |ui| {
+            ui.menu_button(tr("\u{f256}  Manos  \u{f0d7}"), |ui| {
                 let m = self.practice.mapping;
-                ui.strong("Reparto de canales");
-                ui.weak("El signo ? indica una mano incierta.");
+                ui.strong(tr("Reparto de canales"));
+                ui.weak(tr("El signo ? indica una mano incierta."));
                 for v in 0..8 {
                     if (m.left | m.right) & (1 << v) == 0 {
                         continue;
                     }
                     ui.horizontal(|ui| {
-                        ui.colored_label(CHANNELS[v], format!("Canal {}", v + 1));
-                        let auto = format!(
-                            "Auto · {}{}",
-                            if m.left & (1 << v) != 0 { "Izq." } else { "Der." },
-                            if m.doubtful & (1 << v) != 0 { " ?" } else { "" }
-                        );
+                        ui.colored_label(CHANNELS[v], trf!("Canal {}", v + 1));
+                        let auto = trf!("Auto · {}{}", if m.left & (1 << v) != 0 { tr("Izq.") } else { tr("Der.") }, if m.doubtful & (1 << v) != 0 { " ?" } else { "" });
                         let o = &mut self.practice.overrides[v];
                         ui.selectable_value(o, None, auto);
-                        ui.selectable_value(o, Some(true), "Izq.");
-                        ui.selectable_value(o, Some(false), "Der.");
+                        ui.selectable_value(o, Some(true), tr("Izq."));
+                        ui.selectable_value(o, Some(false), tr("Der."));
                     });
                 }
             });
             for (i, name) in HANDS.iter().enumerate() {
-                if ui.selectable_label(self.practice.hands == i as u8 && self.focus.is_none(), *name).clicked() {
+                if ui.selectable_label(self.practice.hands == i as u8 && self.focus.is_none(), tr(name)).clicked() {
                     self.practice.hands = i as u8;
                     self.focus = None;
                 }
             }
-            ui.checkbox(&mut self.practice.practice.piano, "\u{f028}  Piano");
-            ui.checkbox(&mut self.practice.fingers, "Dedos")
-                .on_hover_text("Digitación sugerida del 1 al 5. Un ? indica que la posición de la mano es incierta.");
-            if chip(ui, self.engine.settings.click, "\u{f2f2}  Metrónomo", ACCENT) {
+            ui.checkbox(&mut self.practice.practice.piano, tr("\u{f028}  Piano"));
+            ui.checkbox(&mut self.practice.fingers, tr("Dedos"))
+                .on_hover_text(tr("Digitación sugerida del 1 al 5. Un ? indica que la posición de la mano es incierta."));
+            if chip(ui, self.engine.settings.click, tr("\u{f2f2}  Metrónomo"), ACCENT) {
                 self.engine.update_settings(|s| s.click = !s.click);
             }
-            if ui.button("\u{f1da}  Historial").clicked() {
+            if ui.button(tr("\u{f1da}  Historial")).clicked() {
                 self.practice.history.open = true;
             }
-            let name = self.practice.level.map_or("Ejercicios", |i| LEVELS[i].0);
+            let name = self.practice.level.map_or(tr("Ejercicios"), |i| tr(LEVELS[i].0));
             ui.menu_button(format!("\u{f0ae}  {name}"), |ui| {
                 for (i, (name, tempo, _, bars)) in LEVELS.into_iter().enumerate() {
-                    if ui.button(format!("{name} · {bars} compases · {:.0} %", tempo * 100.)).clicked() {
+                    if ui.button(trf!("{name} · {bars} compases · {} %", name = tr(name), bars, format!("{:.0}", tempo * 100.))).clicked() {
                         self.begin_exercise(i);
                         ui.close();
                     }
                 }
                 if self.engine.settings.repeat_range().is_some() {
                     ui.separator();
-                    ui.weak("Partitura del tramo y las voces elegidas");
+                    ui.weak(tr("Partitura del tramo y las voces elegidas"));
                     ui.horizontal(|ui| {
-                        for (label, ext) in [("MusicXML", "musicxml"), ("PDF", "pdf")] {
+                        for (label, ext) in [(tr("MusicXML"), "musicxml"), ("PDF", "pdf")] {
                             if ui.button(label).clicked() {
                                 self.exercise_score(ext);
                                 ui.close();
@@ -439,7 +436,7 @@ impl DeckApp {
                         }
                     });
                 }
-                if ui.button("\u{f11e}  Finalizar y registrar").clicked() {
+                if ui.button(tr("\u{f11e}  Finalizar y registrar")).clicked() {
                     self.finish_practice(false);
                     ui.close();
                 }
@@ -447,7 +444,7 @@ impl DeckApp {
         });
         self.practice.history.show(ui.ctx());
         ui.horizontal_wrapped(|ui| {
-            caption(ui, "Practicar");
+            caption(ui, tr("Practicar"));
             for m in [PracticeMode::Off, PracticeMode::Wait, PracticeMode::Rhythm] {
                 if chip(ui, self.practice.practice.mode == m, m.name(), if m == PracticeMode::Off { TEXT } else { GREEN }) {
                     if m == PracticeMode::Off {
@@ -459,23 +456,23 @@ impl DeckApp {
                 }
             }
             if self.practice.practice.mode != PracticeMode::Off {
-                if chip(ui, self.practice.practice.ignore_octave, "Cualquier octava", ACCENT) {
+                if chip(ui, self.practice.practice.ignore_octave, tr("Cualquier octava"), ACCENT) {
                     self.practice.practice.ignore_octave = !self.practice.practice.ignore_octave;
                 }
-                if chip(ui, self.practice.practice.play_myself, "Esa voz la toco yo", ACCENT) {
+                if chip(ui, self.practice.practice.play_myself, tr("Esa voz la toco yo"), ACCENT) {
                     self.practice.practice.play_myself = !self.practice.practice.play_myself;
                 }
-                if ui.small_button("\u{f0e2}  Reiniciar").on_hover_text("Puntuación a cero, desde aquí").clicked() {
+                if ui.small_button(tr("\u{f0e2}  Reiniciar")).on_hover_text(tr("Puntuación a cero, desde aquí")).clicked() {
                     self.practice.practice.restart();
                 }
             }
             ui.separator();
-            caption(ui, "Entrada");
+            caption(ui, tr("Entrada"));
             #[cfg(feature = "midi")]
             {
                 let label = match self.practice.midi.connected() {
                     Some(n) => format!("MIDI: {}", short_port(n)),
-                    None => "MIDI: buscando teclado…".to_string(),
+                    None => tr("MIDI: buscando teclado…").to_string(),
                 };
                 let ports = &mut self.practice.ports;
                 let midi = &mut self.practice.midi;
@@ -484,7 +481,7 @@ impl DeckApp {
                         *ports = Some((std::time::Instant::now(), spcdeck_engine::midi_in::MidiKeyboard::ports().unwrap_or_default()));
                     }
                     let list = &ports.as_ref().unwrap().1;
-                    if ui.selectable_label(midi.wanted.is_none(), "Automático (el primero que aparezca)").clicked() {
+                    if ui.selectable_label(midi.wanted.is_none(), tr("Automático (el primero que aparezca)")).clicked() {
                         midi.wanted = None;
                         let _ = midi.connect();
                     }
@@ -497,11 +494,11 @@ impl DeckApp {
                         }
                     }
                     if list.is_empty() {
-                        ui.label(RichText::new("No hay entradas MIDI. Conecta el teclado por USB; se detecta solo.").size(12.0).color(MUTED));
+                        ui.label(RichText::new(tr("No hay entradas MIDI. Conecta el teclado por USB; se detecta solo.")).size(12.0).color(MUTED));
                     }
                 });
             }
-            if chip(ui, self.practice.pc_keys, "\u{f11c}  Teclado del PC", ACCENT) {
+            if chip(ui, self.practice.pc_keys, tr("\u{f11c}  Teclado del PC"), ACCENT) {
                 self.practice.pc_keys = !self.practice.pc_keys;
                 if !self.practice.pc_keys {
                     self.practice.release_pc();
@@ -514,11 +511,11 @@ impl DeckApp {
                 }
             }
             if self.practice.pc_keys {
-                if ui.small_button("-").on_hover_text("Bajar una octava").clicked() {
+                if ui.small_button("-").on_hover_text(tr("Bajar una octava")).clicked() {
                     self.practice.pc_base = (self.practice.pc_base - 12).max(12);
                 }
                 ui.label(RichText::new(format!("Z = {}", note_name_ascii(self.practice.pc_base, self.notation))).size(12.0).monospace().color(MUTED));
-                if ui.small_button("+").on_hover_text("Subir una octava").clicked() {
+                if ui.small_button("+").on_hover_text(tr("Subir una octava")).clicked() {
                     self.practice.pc_base = (self.practice.pc_base + 12).min(96);
                 }
             }
@@ -616,7 +613,7 @@ pub fn paint_score(p: &Painter, area: Rect, pu: &PracticeUi, notation: spcdeck_e
         p.rect_filled(Rect::from_min_size(bar.min, egui::vec2(bar.width() * v as f32 / 100., 4.)), 2., GREEN);
     }
     for (i, (title, value, color)) in
-        [("Aciertos", s.hits, GREEN), ("Errores", s.wrong, RED), ("Omitidas", s.missed, YELLOW), ("Racha", s.streak, ACCENT)].into_iter().enumerate()
+        [(tr("Aciertos"), s.hits, GREEN), (tr("Errores"), s.wrong, RED), (tr("Omitidas"), s.missed, YELLOW), (tr("Racha"), s.streak, ACCENT)].into_iter().enumerate()
     {
         let cx = x + (i as f32 + 0.5) * (w - 28.) / 4.;
         label(pos2(cx, y + 33.), Align2::CENTER_TOP, value.to_string(), 17., color);
@@ -624,11 +621,11 @@ pub fn paint_score(p: &Painter, area: Rect, pu: &PracticeUi, notation: spcdeck_e
     }
     let (hint, color) = if pr.waiting() && !pr.due().is_empty() {
         let names: Vec<_> = pr.due().iter().map(|&k| note_name_ascii(k, notation)).collect();
-        (format!("Toca  {}", names.join(" + ")), YELLOW)
+        (trf!("Toca  {}", names.join(" + ")), YELLOW)
     } else if let Some(ms) = s.mean_timing_ms() {
-        (format!("Desvío medio {ms:.0} ms · Mejor racha {}", s.best_streak), TEXT)
+        (trf!("Desvío medio {ms} ms · Mejor racha {}", ms = format!("{:.0}", ms), s.best_streak), TEXT)
     } else {
-        (format!("Mejor racha {} · {}", s.best_streak, if pr.ignore_octave { "Cualquier octava" } else { "Octava exacta" }), MUTED)
+        (trf!("Mejor racha {} · {}", s.best_streak, if pr.ignore_octave { tr("Cualquier octava") } else { tr("Octava exacta") }), MUTED)
     };
     label(pos2(x, y + 80.), Align2::LEFT_TOP, hint, 12., color);
 }

@@ -1,4 +1,5 @@
 //! Quantised study scores, one part per non-percussive SNES voice.
+use spcdeck_i18n::{tk, tr, trf};
 use crate::{
     notes::{is_black_key, note_name_ascii, pitch_class_name},
     Analysis, Notation,
@@ -150,13 +151,13 @@ pub fn tonality(a: &Analysis, notation: Notation, transpose: i32) -> String {
     let total = h.iter().sum::<f64>();
     let norm_h = h.iter().map(|x| (x - total / 12.).powi(2)).sum::<f64>().sqrt();
     if h.iter().filter(|x| **x > 0.).count() < 3 || norm_h < 1e-6 {
-        return "Indeterminada".into();
+        return tr("Indeterminada").into();
     }
     let mut best = (f64::NEG_INFINITY, String::new());
     let mut second = f64::NEG_INFINITY;
     for (scale, kind) in [
-        ([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], "mayor"),
-        ([6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17], "menor"),
+        ([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], tk("mayor")),
+        ([6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17], tk("menor")),
     ] {
         let mean = scale.iter().sum::<f64>() / 12.;
         let norm = scale.iter().map(|s| (s - mean).powi(2)).sum::<f64>().sqrt();
@@ -165,7 +166,7 @@ pub fn tonality(a: &Analysis, notation: Notation, transpose: i32) -> String {
             let strength = strength / norm_h;
             if strength > best.0 {
                 second = best.0;
-                best = (strength, format!("{} {kind}", pitch_class_name(r as i32, notation, false)));
+                best = (strength, format!("{} {}", pitch_class_name(r as i32, notation, false), tr(kind)));
             } else {
                 second = second.max(strength);
             }
@@ -207,7 +208,7 @@ fn xml(title: &str, bpm: u32, notes: &[Note], duration: u64) -> String {
     let parts: Vec<_> = (0..8).filter(|&v| notes.iter().any(|n| n.voice == v)).collect();
     let measures = duration.div_ceil(16);
     for v in &parts {
-        let _ = write!(s, "<score-part id=\"P{v}\"><part-name>Canal {}</part-name></score-part>", v + 1);
+        let _ = write!(s, "<score-part id=\"P{v}\"><part-name>{}</part-name></score-part>", trf!("Canal {}", v + 1));
     }
     s.push_str("</part-list>");
     for v in parts {
@@ -292,23 +293,11 @@ fn pdf(title: &str, bpm: u32, notes: &[Note], duration: u64) -> Vec<u8> {
         format!("<< /Type /Pages /Count {pages} /Kids [{ids}] >>"),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
     ];
-    let mut heading = String::new();
-    for c in title.chars().take(43) {
-        match c {
-            '(' | ')' | '\\' => {
-                heading.push('\\');
-                heading.push(c);
-            }
-            ' '..='~' => heading.push(c),
-            '\u{a0}'..='\u{ff}' => {
-                let _ = write!(heading, "\\{:03o}", c as u32);
-            }
-            _ => heading.push(' '),
-        }
-    }
+    let heading = pdf_text(&title.chars().take(43).collect::<String>());
     for p in 0..pages {
-        let mut stream=format!("0.06 0.17 0.32 rg BT /F 17 Tf 30 800 Td ({heading}) Tj ET\nBT /F 10 Tf 30 780 Td (SPC Deck    /    Piano    /    4/4    /    {bpm} BPM) Tj ET\nBT /F 10 Tf 498 780 Td (Hoja {} de {pages}) Tj ET\n0.14 0.39 0.67 rg 30 767 534 2 re f\n",p+1);
-        stream.push_str("0.24 g BT /F 9 Tf 30 26 Td (El cuadrado indica el ataque. La barra indica la duraci\\363n. Una flecha prolonga la nota del rengl\\363n anterior.) Tj ET\n");
+        let mut stream=format!("0.06 0.17 0.32 rg BT /F 17 Tf 30 800 Td ({heading}) Tj ET\nBT /F 10 Tf 30 780 Td (SPC Deck    /    Piano    /    4/4    /    {bpm} BPM) Tj ET\nBT /F 10 Tf 498 780 Td ({sheet}) Tj ET\n0.14 0.39 0.67 rg 30 767 534 2 re f\n", sheet = pdf_text(&trf!("Hoja {} de {pages}", p + 1, pages)));
+        let legend = pdf_text(tr("El cuadrado indica el ataque. La barra indica la duración. Una flecha prolonga la nota del renglón anterior."));
+        let _ = writeln!(stream, "0.24 g BT /F 9 Tf 30 26 Td ({legend}) Tj ET");
         for row in 0..5 {
             let start = (p * 5 + row) * 32;
             if start >= duration {
@@ -316,12 +305,12 @@ fn pdf(title: &str, bpm: u32, notes: &[Note], duration: u64) -> Vec<u8> {
             }
             let y = 697 - row as i32 * 145;
             let bar = if start + 16 < duration {
-                format!("Compases {} y {}", start / 16 + 1, start / 16 + 2)
+                pdf_text(&trf!("Compases {} y {}", start / 16 + 1, start / 16 + 2))
             } else {
-                format!("Comp\\341s {}", start / 16 + 1)
+                pdf_text(&trf!("Compás {}", start / 16 + 1))
             };
             let _ = writeln!(stream, "0.35 w 0.76 G 0.2 g BT /F 9 Tf 28 {} Td ({bar}) Tj ET", y + 47);
-            for (label, b) in [("Sol", y), ("Fa", y - 53)] {
+            for (label, b) in [(pdf_text(tr("Sol")), y), (pdf_text(tr("Fa")), y - 53)] {
                 let _ = writeln!(stream, "BT /F 9 Tf 25 {} Td ({label}) Tj ET", b + 10);
                 for l in 0..5 {
                     let yy = b + l * 6;
@@ -335,7 +324,7 @@ fn pdf(title: &str, bpm: u32, notes: &[Note], duration: u64) -> Vec<u8> {
             for half in 0..2 {
                 let begin = start + 16 * half;
                 if begin < duration && !notes.iter().any(|n| n.on < begin + 16 && n.off > begin) {
-                    let _ = writeln!(stream, "0.4 g BT /F 9 Tf {} {} Td (Silencio) Tj ET", 165 + half * 256, y - 16);
+                    let _ = writeln!(stream, "0.4 g BT /F 9 Tf {} {} Td ({}) Tj ET", 165 + half * 256, y - 16, pdf_text(tr("Silencio")));
                 }
             }
             for n in notes.iter().filter(|n| n.on < start + 32 && n.off > start) {
@@ -392,10 +381,10 @@ pub fn save_at_tempo(path: &Path, title: &str, a: &Analysis, transpose: i32, rat
     let (bpm, notes, duration) = quantise(a, transpose);
     let bpm = (bpm as f64 * rate).round().max(1.) as u32;
     if notes.is_empty() {
-        return Err(io::Error::other("No hay notas melódicas para la partitura"));
+        return Err(io::Error::other(tr("No hay notas melódicas para la partitura")));
     }
     if duration > 65536 {
-        return Err(io::Error::other("Partitura demasiado extensa"));
+        return Err(io::Error::other(tr("Partitura demasiado extensa")));
     }
     let bytes = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
         pdf(title, bpm, &notes, duration)
@@ -404,6 +393,26 @@ pub fn save_at_tempo(path: &Path, title: &str, a: &Analysis, transpose: i32, rat
     };
     std::fs::write(path, bytes)
 }
+/// Text for a PDF string with the built-in Helvetica (WinAnsi): parentheses
+/// and backslashes escaped, Latin-1 letters as octal codes, the rest as spaces.
+fn pdf_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '(' | ')' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            ' '..='~' => out.push(c),
+            '\u{a0}'..='\u{ff}' => {
+                let _ = write!(out, "\\{:03o}", c as u32);
+            }
+            _ => out.push(' '),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

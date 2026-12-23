@@ -1,4 +1,4 @@
-# SPC Deck 0.10.0
+# SPC Deck 0.11.0
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -11,9 +11,21 @@ Además de reproducir, sirve para **aprender a tocar las canciones en el piano**
 las notas cayendo sobre un teclado con nombres (Do Re Mi o C D E), un pentagrama con lo
 que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 
+*English speakers: the whole program is also in English (Preferences › Language, or
+`SPCDECK_LANG=en`). A summary in English is [at the end of this page](#in-english).*
+
 ![Reproductor: los ocho canales de Schala's Theme (Chrono Trigger) en sus teclados](docs/capturas/0.10/teclados.png)
 
 ## Historial de versiones
+
+### 0.11.0 · Interfaz en inglés
+
+- Todo el programa está también en **inglés**: la interfaz gráfica, la de terminal, los mensajes de los comandos y su ayuda (`--help`), los errores, el paquete para DAW (guía `README.txt`, carpetas y nombres de archivo), la partitura PDF y MusicXML.
+- Se elige en **Preferencias › Idioma**: Español (por defecto), English o *Del sistema*, que usa el idioma del escritorio si es español o inglés. El cambio se ve al instante, sin reiniciar. La terminal y los comandos usan el mismo ajuste; también se puede forzar con la variable `SPCDECK_LANG=en` (o `es`, `auto`).
+- El texto sigue escrito en español en el código, y `crates/spcdeck-i18n/en.json` guarda la traducción de cada frase (958). Una prueba falla si alguna frase marcada no tiene traducción o si una traducción cambia los valores que se rellenan.
+- El historial de práctica se sigue guardando en español, para comparar sesiones aunque se cambie de idioma; se traduce al mostrarlo.
+
+![Preferencias › Idioma, en español y en inglés](docs/capturas/0.10/preferencias-idioma.png)
 
 ### 0.10.0 · Paquete para DAW
 
@@ -451,6 +463,33 @@ En cinco pistas locales, la correlación durante los primeros cuatro segundos va
 - Compatibilidad completa con Script700, desensamblado de SPC700 y sincronización opcional de envolventes.
 - El editor de notas interactivo pertenece a la interfaz gráfica. La terminal ofrece las operaciones del subcomando `edit`.
 - El paquete de Windows se prepara con `packaging/windows.ps1` o el flujo manual de GitHub Actions. Falta validarlo en Windows x64.
+
+## In English
+
+SPC Deck is a Super Nintendo music player (`.spc` files) for 64-bit Linux, written
+in Rust with its own emulation of the sound chip, sample-exact against bsnes's
+`SPC_DSP`. It has a modern graphical interface, a terminal interface and commands
+for scripts.
+
+![SPC Deck in English: the Studio note editor](docs/capturas/0.10/editor-en.png)
+
+* **Player**: playlists of SPC files, folders, ZIP, RSN and 7z; library by game,
+  author or title; loop detection, A–B repeat, eight channels with mute and solo,
+  real SNES settings or extras (bass boost, interpolation, pitch, speed, tempo).
+* **Studio**: edit the song's notes on a piano roll and save a new `.spc` that
+  plays with the game's own instruments; replace instruments with a WAV, change
+  their envelopes, import MIDI.
+* **Academy**: learn to play the songs on the piano, with falling notes, a staff,
+  suggested fingering, a metronome and practice with a MIDI keyboard.
+* **Export**: WAV, FLAC, OGG, one WAV per channel, MIDI, Impulse Tracker, BRR
+  samples, MusicXML, a study PDF and a **DAW package** (dry stems, the echo apart,
+  MIDI, SoundFont and SFZ banks, loop markers and a guide).
+* **Lab**: the SPC700's RAM and the DSP registers, live.
+
+Choose **Preferences › Language › English** to use it in English (it changes at
+once and is kept), or start it with `SPCDECK_LANG=en`. The terminal interface and
+the commands follow the same setting; try `spcdeck --help`. To build it on Arch
+Linux: `cd packaging/arch && makepkg -si`. Licensed under the GNU GPL v3.0 or later.
 
 ## Licencia
 

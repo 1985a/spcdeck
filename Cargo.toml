@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/spcdeck-i18n",
     "crates/spc-core",
     "crates/spc-tools",
     "crates/spcdeck-engine",
@@ -9,13 +10,14 @@ members = [
 ]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Wagner"]
 repository = "https://github.com/your-user/spcdeck"
 
 [workspace.dependencies]
+spcdeck-i18n = { path = "crates/spcdeck-i18n" }
 spc-core = { path = "crates/spc-core" }
 spc-tools = { path = "crates/spc-tools" }
 spcdeck-engine = { path = "crates/spcdeck-engine", default-features = false }

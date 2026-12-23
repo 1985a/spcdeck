@@ -1,5 +1,6 @@
 //! Playlist: files, folders and .zip archives of SPC files; repeat/shuffle modes.
 
+use spcdeck_i18n::{tr, trf};
 use crate::player::Song;
 use spc_core::SpcFile;
 use std::io::Read;
@@ -48,7 +49,7 @@ pub fn read_meta(source: &Source) -> Result<Meta, String> {
             let mut f = std::fs::File::open(p).map_err(|e| e.to_string())?;
             let len = f.metadata().map_err(|e| e.to_string())?.len() as usize;
             if len < 0x10180 {
-                return Err("archivo demasiado corto".into());
+                return Err(tr("archivo demasiado corto").into());
             }
             let mut d = vec![0u8; 0x10200];
             f.read_exact(&mut d[..0x100]).map_err(|e| e.to_string())?;
@@ -103,9 +104,9 @@ pub enum Repeat {
 impl Repeat {
     pub fn name(self) -> &'static str {
         match self {
-            Repeat::Off => "sin repetir",
-            Repeat::All => "repetir lista",
-            Repeat::One => "repetir pista",
+            Repeat::Off => tr("sin repetir"),
+            Repeat::All => tr("repetir lista"),
+            Repeat::One => tr("repetir pista"),
         }
     }
     pub fn next(self) -> Self {
@@ -157,7 +158,7 @@ fn seven(path: &Path, item: Option<&str>) -> Result<Vec<u8>, String> {
         cmd.arg(n);
     }
     let mut child =
-        cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("Se necesita 7-Zip (7z): {e}"))?;
+        cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| trf!("Se necesita 7-Zip (7z): {e}", e))?;
     let max = if item.is_some() { 1024 * 1024 } else { 16 * 1024 * 1024 };
     let mut data = Vec::new();
     let read = child.stdout.take().unwrap().take(max + 1).read_to_end(&mut data);
@@ -166,7 +167,7 @@ fn seven(path: &Path, item: Option<&str>) -> Result<Vec<u8>, String> {
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     if !status.success() || data.len() as u64 > max {
-        return Err("7-Zip no pudo abrir el archivo o excede el límite".into());
+        return Err(tr("7-Zip no pudo abrir el archivo o excede el límite").into());
     }
     read.map_err(|e| e.to_string())?;
     Ok(data)
@@ -183,7 +184,7 @@ pub fn source_bytes(source: &Source) -> Result<Vec<u8>, String> {
             let mut d = Vec::new();
             (&mut e).take(1024 * 1024 + 1).read_to_end(&mut d).map_err(|e| e.to_string())?;
             if d.len() > 1024 * 1024 {
-                return Err("Entrada SPC demasiado grande".into());
+                return Err(tr("Entrada SPC demasiado grande").into());
             }
             d
         }
@@ -207,7 +208,7 @@ pub fn load_source(source: &Source) -> Result<Song, String> {
             let mut d = Vec::new();
             (&mut e).take(1024 * 1024 + 1).read_to_end(&mut d).map_err(|e| e.to_string())?;
             if d.len() > 1024 * 1024 {
-                return Err("Entrada SPC demasiado grande".into());
+                return Err(tr("Entrada SPC demasiado grande").into());
             }
             (d, entry.clone(), Some(p.clone()))
         }
@@ -220,7 +221,7 @@ pub fn load_source(source: &Source) -> Result<Song, String> {
         let candidates = [p.with_extension("700"), p.with_extension("7se"), parent.join("65816.700"), parent.join("65816.7se")];
         if let Some(script) = candidates.iter().find(|f| f.is_file()) {
             if script.metadata().map_err(|e| e.to_string())?.len() > 1024 * 1024 {
-                return Err("Script700 supera 1 MiB".into());
+                return Err(tr("Script700 supera 1 MiB").into());
             }
             let data = std::fs::read(script).map_err(|e| e.to_string())?;
             spc.script = Some(spc_core::script700::Program::parse(String::from_utf8_lossy(&data).into_owned())?);
@@ -335,7 +336,7 @@ impl Playlist {
     }
 
     pub fn load(&self, idx: usize) -> Result<Song, String> {
-        let it = self.items.get(idx).ok_or("índice fuera de la lista")?;
+        let it = self.items.get(idx).ok_or(tr("índice fuera de la lista"))?;
         load_source(&it.source)
     }
 

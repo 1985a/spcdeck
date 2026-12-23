@@ -1,5 +1,6 @@
 //! Application state, layout and input handling.
 
+use spcdeck_i18n::{tr, trf};
 use crate::theme::*;
 use crate::views;
 use crate::widgets::{caption, chip, chip_tip, seek_bar};
@@ -214,7 +215,7 @@ impl DeckApp {
             engine.session_enabled = true;
         }
         if engine.playlist.items.is_empty() {
-            engine.playlist.add_memory("Demo (incluida)", demo_spc_bytes());
+            engine.playlist.add_memory(tr("Demo (incluida)"), demo_spc_bytes());
         }
         let mut app = DeckApp {
             work,
@@ -258,7 +259,7 @@ impl DeckApp {
             shot_requested: false,
         };
         if let Some(err) = app.engine.audio_error.clone() {
-            let status = if app.engine.has_audio() { "Se mantiene la salida predeterminada" } else { "Sin audio" };
+            let status = if app.engine.has_audio() { tr("Se mantiene la salida predeterminada") } else { tr("Sin audio") };
             app.flash(format!("{status} · {err}"));
         }
         if let Some(spec) = screenshot {
@@ -287,13 +288,16 @@ impl DeckApp {
                 app.practice.pc_keys = true;
                 app.practice.pc_base = 60;
             }
+            if app.screenshot.as_ref().map(|s| s.0.contains("prefs")).unwrap_or(false) {
+                app.work.preferences = true;
+            }
             if app.screenshot.as_ref().map(|s| s.0.contains("tags")).unwrap_or(false) {
                 if let Some(s) = &app.engine.song {
                     app.tag_form = Some(crate::tags::TagForm::new(&s.spc.tags));
                 }
             }
         } else {
-            app.flash(format!("Sesión restaurada: {} canciones", app.engine.playlist.items.len()));
+            app.flash(trf!("Sesión restaurada: {} canciones", app.engine.playlist.items.len()));
         }
         // Keep playing through the list while the window gets no frames.
         app.engine.start_helper(
@@ -309,7 +313,7 @@ impl DeckApp {
     }
 
     pub fn open_files(&mut self) {
-        let mut dlg = rfd::FileDialog::new().add_filter("Música SPC", &["spc", "sp0", "sp1", "sp2", "sp3", "zip", "rsn", "7z", "rar", "spcdeck"]);
+        let mut dlg = rfd::FileDialog::new().add_filter(tr("Música SPC"), &["spc", "sp0", "sp1", "sp2", "sp3", "zip", "rsn", "7z", "rar", "spcdeck"]);
         if let Some(d) = &self.cfg.last_dir {
             dlg = dlg.set_directory(d);
         }
@@ -350,13 +354,13 @@ impl DeckApp {
                 self.engine.playlist.items.push(d);
                 self.engine.playlist.current = was_current;
             }
-            self.flash("No se encontraron archivos SPC");
+            self.flash(tr("No se encontraron archivos SPC"));
             return;
         }
         if let Err(e) = self.engine.play_index(start) {
             self.flash(e);
         } else {
-            self.flash(format!("{added} canciones añadidas"));
+            self.flash(trf!("{added} canciones añadidas", added));
         }
         self.engine.save_session();
     }
@@ -367,11 +371,11 @@ impl DeckApp {
         let extra = (self.export.flac, self.export.ogg, self.export.xml, self.export.pdf);
         let daw = self.export.daw.then_some(self.export.daw_pcm24);
         if !(extra.0 || extra.1 || extra.2 || extra.3 || choice.0 || choice.1 || choice.2 || choice.3 || choice.5 || daw.is_some()) {
-            self.flash("Elige al menos un formato");
+            self.flash(tr("Elige al menos un formato"));
             return;
         }
         let Some(dir) = rfd::FileDialog::new()
-            .set_title("Carpeta de destino")
+            .set_title(tr("Carpeta de destino"))
             .set_directory(self.cfg.export_dir.clone().or(self.cfg.last_dir.clone()).unwrap_or_default())
             .pick_folder()
         else {
@@ -407,7 +411,7 @@ impl DeckApp {
                 let format = if pcm24 { StudioFormat::Pcm24 } else { StudioFormat::Float32 };
                 let opts = DawOptions { rate, format, loops };
                 match export_daw(&dir.join(format!("{base} (DAW)")), &song, &a, &opts, &std::sync::atomic::AtomicBool::new(false)) {
-                    Ok(r) => notes.push(format!("paquete DAW con {} pistas y {} instrumentos", r.stems, r.instruments)),
+                    Ok(r) => notes.push(trf!("paquete DAW con {} pistas y {} instrumentos", r.stems, r.instruments)),
                     Err(e) => errs.push(e.to_string()),
                 }
             }
@@ -454,12 +458,12 @@ impl DeckApp {
             }
             let done = if notes.is_empty() { String::new() } else { format!(" ({})", notes.join(", ")) };
             let _ = tx.send(if errs.is_empty() {
-                format!("Exportado en {}{done}", dir.display())
+                trf!("Exportado en {}{done}", dir.display(), done)
             } else {
-                format!("Error al exportar: {}", errs.join("; "))
+                trf!("Error al exportar: {}", errs.join("; "))
             });
         });
-        self.flash("Exportando…");
+        self.flash(tr("Exportando…"));
     }
 
     fn handle_keys(&mut self, ctx: &egui::Context) {
@@ -524,26 +528,26 @@ impl DeckApp {
                 ui.set_width(info_w);
                 ui.horizontal(|ui| {
                     if info_w > 325. {
-                        caption(ui, "\u{f51f}  PISTA");
+                        caption(ui, tr("\u{f51f}  PISTA"));
                     }
                     ui.add_space(6.0);
                     if self.engine.playlist.current.is_some()
-                        && ui.small_button("\u{f02b}  Editar ID666").on_hover_text("Título, juego, artista, duración…").clicked()
+                        && ui.small_button(tr("\u{f02b}  Editar ID666")).on_hover_text(tr("Título, juego, artista, duración…")).clicked()
                     {
                         if let Some(s) = &self.engine.song {
                             self.tag_form = Some(crate::tags::TagForm::new(&s.spc.tags));
                         }
                     }
                     if self.engine.song.as_ref().is_some_and(|s| s.spc.sequence.is_none()) {
-                        ui.menu_button("\u{f044}  Editar SPC", |ui| {
-                            if ui.button("\u{f303}  Editar notas…").clicked() {
+                        ui.menu_button(tr("\u{f044}  Editar SPC"), |ui| {
+                            if ui.button(tr("\u{f303}  Editar notas…")).clicked() {
                                 self.tab = Tab::Editor;
                                 ui.close();
                             }
-                            if ui.button("\u{f0c4}  Guardar desde este punto (recortar intro)…").clicked() {
+                            if ui.button(tr("\u{f0c4}  Guardar desde este punto (recortar intro)…")).clicked() {
                                 ui.close();
                                 if let Some(spc) = self.engine.snapshot_here() {
-                                    self.save_spc_dialog(spc, "recortada");
+                                    self.save_spc_dialog(spc, tr("recortada"));
                                 }
                             }
                             let samples: Vec<(u8, bool, Option<String>)> = self
@@ -553,11 +557,11 @@ impl DeckApp {
                                 .map(|a| a.samples.values().map(|s| (s.srcn, s.percussive, s.instrument.map(|g| g.label()))).collect())
                                 .unwrap_or_default();
                             if !samples.is_empty() {
-                                ui.menu_button("\u{f362}  Reemplazar instrumento…", |ui| {
+                                ui.menu_button(tr("\u{f362}  Reemplazar instrumento…"), |ui| {
                                     for (srcn, perc, kind) in samples {
                                         let what = match kind {
                                             Some(k) => format!(" · {k}"),
-                                            None if perc => " · perc.".into(),
+                                            None if perc => tr(" · perc.").into(),
                                             None => String::new(),
                                         };
                                         if ui.button(format!("SRC {srcn:02X}{what}")).clicked() {
@@ -567,12 +571,12 @@ impl DeckApp {
                                             if let Some(spc) = self.replace_sample_dialog(&song.spc, &a, srcn) {
                                                 let new = Arc::new(spcdeck_engine::Song {
                                                     path: None,
-                                                    display_name: format!("{} (instrumento nuevo)", song.display_name),
+                                                    display_name: trf!("{} (instrumento nuevo)", song.display_name),
                                                     spc: spc.clone(),
                                                 });
                                                 let pos = self.engine.vis().song_pos;
                                                 self.engine.play_unlisted(new, pos);
-                                                self.save_spc_dialog(spc, "instrumento");
+                                                self.save_spc_dialog(spc, tr("instrumento"));
                                             }
                                         }
                                     }
@@ -595,29 +599,29 @@ impl DeckApp {
             });
             ui.add_space(8.0);
             let shuffle = self.engine.playlist.shuffle;
-            if mode_button(ui, true, shuffle, false, if shuffle { "Aleatorio: activado" } else { "Aleatorio: desactivado" }) {
+            if mode_button(ui, true, shuffle, false, if shuffle { tr("Aleatorio: activado") } else { tr("Aleatorio: desactivado") }) {
                 self.engine.playlist.set_shuffle(!shuffle);
             }
-            if icon_button(ui, Icon::Prev, false, "Anterior") {
+            if icon_button(ui, Icon::Prev, false, tr("Anterior")) {
                 self.engine.prev();
             }
             let playing = !vis.paused && !vis.finished;
-            if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, true, "Reproducir / pausa (espacio)") {
+            if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, true, tr("Reproducir / pausa (espacio)")) {
                 self.engine.toggle_pause();
             }
-            if icon_button(ui, Icon::Next, false, "Siguiente") {
+            if icon_button(ui, Icon::Next, false, tr("Siguiente")) {
                 self.engine.next();
             }
             let rep = self.engine.playlist.repeat;
             let tip = match rep {
-                Repeat::Off => "Repetir: desactivado",
-                Repeat::All => "Repetir: toda la lista",
-                Repeat::One => "Repetir: esta pista",
+                Repeat::Off => tr("Repetir: desactivado"),
+                Repeat::All => tr("Repetir: toda la lista"),
+                Repeat::One => tr("Repetir: esta pista"),
             };
             if mode_button(ui, false, rep != Repeat::Off, rep == Repeat::One, tip) {
                 self.engine.playlist.repeat = rep.next();
             }
-            if icon_button(ui, Icon::Stop, false, "Detener") {
+            if icon_button(ui, Icon::Stop, false, tr("Detener")) {
                 self.engine.stop();
             }
             ui.add_space(10.0);
@@ -654,10 +658,10 @@ impl DeckApp {
                 }
             });
             let fade = plan.map(|p| p.fade as f64 / 32000.0).unwrap_or(0.0);
-            ui.label(RichText::new(format!("{total_txt} · fundido {fade:.0} s")).monospace().color(MUTED));
+            ui.label(RichText::new(trf!("{total_txt} · fundido {fade} s", total_txt, fade = format!("{:.0}", fade))).monospace().color(MUTED));
         });
         ui.horizontal_wrapped(|ui| {
-            caption(ui, "\u{f2f1}  Vueltas del bucle");
+            caption(ui, tr("\u{f2f1}  Vueltas del bucle"));
             let mode = self.engine.settings.loop_mode;
             let n = match mode {
                 LoopMode::Count(n) => n,
@@ -671,16 +675,16 @@ impl DeckApp {
             if ui.add_enabled(!infinite, egui::Button::new("+")).clicked() {
                 self.engine.update_settings(|s| s.loop_mode = LoopMode::Count((n + 1).min(99)));
             }
-            if chip(ui, infinite, "∞ Bucle infinito", YELLOW) {
+            if chip(ui, infinite, tr("∞ Bucle infinito"), YELLOW) {
                 self.engine.update_settings(|s| s.loop_mode = if infinite { LoopMode::Count(2) } else { LoopMode::Infinite });
             }
-            if chip(ui, mode == LoopMode::Tags, "Duración ID666", ACCENT) {
+            if chip(ui, mode == LoopMode::Tags, tr("Duración ID666"), ACCENT) {
                 self.engine.update_settings(|s| s.loop_mode = if mode == LoopMode::Tags { LoopMode::Count(2) } else { LoopMode::Tags });
             }
             ui.separator();
             caption(ui, "A–B");
             let ab = self.engine.settings.ab;
-            if ui.button(if ab.is_some_and(|(_, b)| b == u64::MAX) { "\u{f017}  Marcar B" } else { "\u{f017}  Marcar A" }).clicked() {
+            if ui.button(if ab.is_some_and(|(_, b)| b == u64::MAX) { tr("\u{f017}  Marcar B") } else { tr("\u{f017}  Marcar A") }).clicked() {
                 self.engine.update_settings(|s| {
                     s.ab = match s.ab {
                         Some((a, b)) if b == u64::MAX && pos > a => Some((a, pos)),
@@ -688,26 +692,26 @@ impl DeckApp {
                     }
                 });
             }
-            if ab.is_some() && ui.button("\u{f00d}  Quitar A–B").clicked() {
+            if ab.is_some() && ui.button(tr("\u{f00d}  Quitar A–B")).clicked() {
                 self.engine.update_settings(|s| s.ab = None);
             }
             ui.separator();
             if let Some(a) = &self.engine.analysis {
                 if let Some(b) = a.bpm {
                     ui.label(RichText::new(format!("≈{b:.0} BPM")).monospace().color(TEXT)).on_hover_text(
-                        "Pulso estimado para la rejilla y el metrónomo. La velocidad del SPC depende de los controles de velocidad y tempo.",
+                        tr("Pulso estimado para la rejilla y el metrónomo. La velocidad del SPC depende de los controles de velocidad y tempo."),
                     );
                 }
                 if let Some(l) = a.song_loop {
-                    ui.label(RichText::new(format!("intro {} + bucle {}", format_time(l.start), format_time(l.length))).monospace().color(MUTED));
+                    ui.label(RichText::new(trf!("intro {} + bucle {}", format_time(l.start), format_time(l.length))).monospace().color(MUTED));
                 }
             } else if self.engine.analyzing {
                 ui.spinner();
-                ui.label(RichText::new("analizando…").color(MUTED));
+                ui.label(RichText::new(tr("analizando…")).color(MUTED));
             }
             let (speed, tempo) = (self.engine.settings.speed, self.engine.settings.tempo);
             let normal = speed == 1. && tempo == 1.;
-            let hint = format!("Velocidad {:.0} % · Tempo {:.0} %\nPulsa para volver al 100 % en ambos controles.", speed * 100., tempo * 100.);
+            let hint = trf!("Velocidad {} % · Tempo {} %\nPulsa para volver al 100 % en ambos controles.", format!("{:.0}", speed * 100.), format!("{:.0}", tempo * 100.));
             if ui
                 .small_button(RichText::new(format!("\u{f3fd}  {:.0} %", speed * tempo * 100.)).color(if normal { GREEN } else { YELLOW }))
                 .on_hover_text(hint)
@@ -721,7 +725,7 @@ impl DeckApp {
             }
             if self.engine.seeking {
                 ui.spinner();
-                ui.label(RichText::new("recuperando la posición…").color(MUTED));
+                ui.label(RichText::new(tr("recuperando la posición…")).color(MUTED));
             }
         });
     }
@@ -768,7 +772,7 @@ impl DeckApp {
                 p.add(egui::Shape::line(pts, Stroke::new(1.6, col)));
             }
         }
-        if resp.on_hover_text(if muted { "Quitar silencio" } else { "Silenciar" }).clicked() {
+        if resp.on_hover_text(if muted { tr("Quitar silencio") } else { tr("Silenciar") }).clicked() {
             match self.muted_volume.take() {
                 Some(v) => self.engine.update_settings(|s| s.volume = v),
                 None => {
@@ -804,7 +808,7 @@ impl DeckApp {
             self.muted_volume = None;
             self.engine.update_settings(|s| s.volume = (pct as f64 / 100.0).powi(3));
         }
-        r.on_hover_text("Volumen (también con la rueda del ratón)");
+        r.on_hover_text(tr("Volumen (también con la rueda del ratón)"));
         ui.label(RichText::new(format!("{:>3.0} %", pct)).monospace().color(if muted { RED } else { TEXT }));
     }
 
@@ -813,14 +817,14 @@ impl DeckApp {
         ui.horizontal(|ui| {
             ui.label(RichText::new("\u{f51f}  SNES").strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("\u{f2ed}  Vaciar").on_hover_text("Quitar todas las canciones de la lista").clicked()
+                if ui.small_button(tr("\u{f2ed}  Vaciar")).on_hover_text(tr("Quitar todas las canciones de la lista")).clicked()
                     && !self.engine.playlist.items.is_empty()
                 {
                     self.confirm_clear = true;
                 }
                 if ui
                     .small_button("\u{f0ad}")
-                    .on_hover_text("Corregir: añadir intro, bucle y duración a las canciones de la lista que no los tengan")
+                    .on_hover_text(tr("Corregir: añadir intro, bucle y duración a las canciones de la lista que no los tengan"))
                     .clicked()
                     && self.repair.is_none()
                 {
@@ -828,15 +832,15 @@ impl DeckApp {
                 }
                 ui.label(RichText::new(format!("{} SPC", self.engine.playlist.items.len())).size(12.0).color(MUTED));
                 if self.engine.tags_pending > 0 {
-                    ui.spinner().on_hover_text(format!("Leyendo etiquetas: faltan {}", self.engine.tags_pending));
+                    ui.spinner().on_hover_text(trf!("Leyendo etiquetas: faltan {}", self.engine.tags_pending));
                 }
             });
         });
-        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("\u{f0b0}  Título, juego, compositor…").desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr("\u{f0b0}  Título, juego, compositor…")).desired_width(f32::INFINITY));
         ui.horizontal(|ui| {
             ui.spacing_mut().button_padding.x = 4.;
             ui.spacing_mut().item_spacing.x = 3.;
-            for (i, label) in ["Orden", "Juego", "Autor", "Título"].iter().enumerate() {
+            for (i, label) in [tr("Orden"), tr("Juego"), tr("Autor"), tr("Título")].iter().enumerate() {
                 if ui.selectable_label(self.work.sort == i, *label).clicked() {
                     self.work.sort = i;
                     self.search_cache.0 .0 = "\0".into();
@@ -964,11 +968,11 @@ impl DeckApp {
             ui.add_space(6.0);
             ui.spacing_mut().slider_width = (ui.available_width() - 70.0).max(120.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("\u{f1de}  Sonido y DSP").strong());
+                ui.label(RichText::new(tr("\u{f1de}  Sonido y DSP")).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .small_button("Valores de SNES real")
-                        .on_hover_text("Gaussiana, filtro analógico de la consola, DSP completo, sin efectos, tono y velocidad normales")
+                        .small_button(tr("Valores de SNES real"))
+                        .on_hover_text(tr("Gaussiana, filtro analógico de la consola, DSP completo, sin efectos, tono y velocidad normales"))
                         .clicked()
                     {
                         self.engine.update_settings(|s| s.reset_to_hardware());
@@ -976,14 +980,14 @@ impl DeckApp {
                 });
             });
             ui.add_space(4.0);
-            caption(ui, "\u{f201}  Interpolación");
+            caption(ui, tr("\u{f201}  Interpolación"));
             ui.horizontal_wrapped(|ui| {
                 for i in Interpolation::ALL {
                     let label = match i {
-                        Interpolation::Linear => "Lineal 2p",
-                        Interpolation::Cubic => "Cúbica 4p",
-                        Interpolation::Gaussian => "Gaussiana 4p",
-                        Interpolation::Sinc => "Sinc 8p",
+                        Interpolation::Linear => tr("Lineal 2p"),
+                        Interpolation::Cubic => tr("Cúbica 4p"),
+                        Interpolation::Gaussian => tr("Gaussiana 4p"),
+                        Interpolation::Sinc => tr("Sinc 8p"),
                     };
                     if chip(ui, self.engine.settings.interpolation == i, label, ACCENT) {
                         self.engine.update_settings(|s| s.interpolation = i);
@@ -993,36 +997,36 @@ impl DeckApp {
             ui.add_space(6.0);
             let mut s = self.engine.settings.clone();
             let mut changed = false;
-            caption(ui, "\u{f11c}  Tono (semitonos)");
+            caption(ui, tr("\u{f11c}  Tono (semitonos)"));
             changed |= ui.add(egui::Slider::new(&mut s.pitch_semitones, -6..=6)).changed();
-            caption(ui, "\u{f3fd}  Velocidad (cambia también el tono)");
+            caption(ui, tr("\u{f3fd}  Velocidad (cambia también el tono)"));
             let mut sp = s.speed * 100.0;
             if ui.add(egui::Slider::new(&mut sp, 1.0..=800.0).suffix(" %").logarithmic(true).fixed_decimals(0)).changed() {
                 s.speed = sp / 100.0;
                 changed = true;
             }
-            caption(ui, "\u{f2f2}  Tempo sin cambiar el tono (práctica)");
+            caption(ui, tr("\u{f2f2}  Tempo sin cambiar el tono (práctica)"));
             let mut tp = s.tempo * 100.0;
             if ui.add(egui::Slider::new(&mut tp, 25.0..=200.0).suffix(" %").fixed_decimals(0)).changed() {
                 s.tempo = tp / 100.0;
                 changed = true;
             }
             ui.add_space(6.0);
-            caption(ui, "\u{f0d0}  Extras");
-            changed |= ui.checkbox(&mut s.bass_boost, "Refuerzo de graves").changed();
-            changed |= ui.checkbox(&mut s.lowpass, "Filtro paso bajo (como el hardware)").changed();
-            changed |= ui.checkbox(&mut s.reverse_stereo, "Invertir izquierda/derecha").changed();
+            caption(ui, tr("\u{f0d0}  Extras"));
+            changed |= ui.checkbox(&mut s.bass_boost, tr("Refuerzo de graves")).changed();
+            changed |= ui.checkbox(&mut s.lowpass, tr("Filtro paso bajo (como el hardware)")).changed();
+            changed |= ui.checkbox(&mut s.reverse_stereo, tr("Invertir izquierda/derecha")).changed();
             ui.add_space(6.0);
-            caption(ui, "\u{f2db}  Forzar desactivar del DSP");
+            caption(ui, tr("\u{f2db}  Forzar desactivar del DSP"));
             ui.horizontal_wrapped(|ui| {
                 let d = &mut s.dsp_options;
                 for (flag, label) in [
-                    (&mut d.disable_surround, "Surround"),
-                    (&mut d.disable_echo, "Eco"),
+                    (&mut d.disable_surround, tr("Surround")),
+                    (&mut d.disable_echo, tr("Eco")),
                     (&mut d.disable_fir, "FIR"),
-                    (&mut d.disable_pmod, "Mod. de tono"),
-                    (&mut d.disable_envelope, "Envolvente"),
-                    (&mut d.disable_noise, "Ruido"),
+                    (&mut d.disable_pmod, tr("Mod. de tono")),
+                    (&mut d.disable_envelope, tr("Envolvente")),
+                    (&mut d.disable_noise, tr("Ruido")),
                 ] {
                     if chip(ui, *flag, label, RED) {
                         *flag = !*flag;
@@ -1034,9 +1038,9 @@ impl DeckApp {
                 self.engine.update_settings(|x| *x = s);
             }
             ui.add_space(10.0);
-            egui::CollapsingHeader::new("\u{f1de}  Instrumentos y afinación").default_open(false).show(ui, |ui| {
+            egui::CollapsingHeader::new(tr("\u{f1de}  Instrumentos y afinación")).default_open(false).show(ui, |ui| {
                 ui.label(
-                    RichText::new("Instrumento estimado de cada sample (con ? si no es seguro). Si las notas salen corridas, corrige su tono base.")
+                    RichText::new(tr("Instrumento estimado de cada sample (con ? si no es seguro). Si las notas salen corridas, corrige su tono base."))
                         .size(12.0)
                         .color(MUTED),
                 );
@@ -1053,8 +1057,8 @@ impl DeckApp {
                 for (srcn, hz, perc, off, kind) in samples {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(format!("SRC {srcn:02X}")).monospace());
-                        let base = hz.map(|h| format!("{h:.0} Hz")).unwrap_or("—".into());
-                        let base = if perc { format!("{base} · perc.") } else { base };
+                        let base = hz.map(|h| trf!("{h} Hz", h = format!("{:.0}", h))).unwrap_or("—".into());
+                        let base = if perc { trf!("{base} · perc.", base) } else { base };
                         let base = match kind {
                             Some(k) => format!("{k} · {base}"),
                             None => base,
@@ -1096,66 +1100,66 @@ impl DeckApp {
             if let Some(ed) = self.editor.as_mut().filter(|ed| self.engine.song.as_ref().is_some_and(|s| ed.belongs(s))) {
                 use crate::editor::ExportSource::*;
                 let label = match ed.source {
-                    Original => "Original",
-                    Project => "Proyecto actual",
-                    LastPreview => "Última escucha",
+                    Original => tr("Original"),
+                    Project => tr("Proyecto actual"),
+                    LastPreview => tr("Última escucha"),
                 };
                 egui::ComboBox::from_id_salt("fuente_export")
                     .width(154.)
                     .selected_text(RichText::new(format!("\u{f56e}  {label}")).strong())
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut ed.source, Project, "Proyecto actual")
-                            .on_hover_text("Incluye todos los cambios aunque no los hayas escuchado aún.");
-                        ui.selectable_value(&mut ed.source, Original, "Original").on_hover_text("SPC de partida con la mezcla del monitor.");
+                        ui.selectable_value(&mut ed.source, Project, tr("Proyecto actual"))
+                            .on_hover_text(tr("Incluye todos los cambios aunque no los hayas escuchado aún."));
+                        ui.selectable_value(&mut ed.source, Original, tr("Original")).on_hover_text(tr("SPC de partida con la mezcla del monitor."));
                         ui.add_enabled_ui(ed.preview.is_some(), |ui| {
-                            ui.selectable_value(&mut ed.source, LastPreview, "Última escucha")
-                                .on_hover_text("Notas e instrumentos de la última preescucha con los controles de mezcla actuales.");
+                            ui.selectable_value(&mut ed.source, LastPreview, tr("Última escucha"))
+                                .on_hover_text(tr("Notas e instrumentos de la última preescucha con los controles de mezcla actuales."));
                         });
                     });
                 if ed.stale {
                     ui.colored_label(YELLOW, "\u{f071}")
-                        .on_hover_text("Hay cambios posteriores a la última escucha. Elige Proyecto actual para incluirlos.");
+                        .on_hover_text(tr("Hay cambios posteriores a la última escucha. Elige Proyecto actual para incluirlos."));
                 }
             } else {
-                ui.label(RichText::new("\u{f56e}  Pista actual").strong());
+                ui.label(RichText::new(tr("\u{f56e}  Pista actual")).strong());
             }
             for (name, flag) in [("WAV", &mut self.export.wav), ("FLAC", &mut self.export.flac), ("OGG", &mut self.export.ogg)] {
                 if chip(ui, *flag, name, color) {
                     *flag = !*flag;
                 }
             }
-            egui::ComboBox::from_id_salt("rate").selected_text(format!("{} Hz", self.export.rate)).width(90.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("rate").selected_text(trf!("{} Hz", self.export.rate)).width(90.).show_ui(ui, |ui| {
                 for r in [32000, 44100, 48000, 96000] {
-                    ui.selectable_value(&mut self.export.rate, r, format!("{r} Hz"));
+                    ui.selectable_value(&mut self.export.rate, r, trf!("{r} Hz", r));
                 }
             });
             ui.separator();
             if chip(ui, self.export.midi, "\u{f11c}  MIDI", color) {
                 self.export.midi = !self.export.midi;
             }
-            let tip = "Paquete para DAW (Reaper, FL Studio, Ableton, Cubase, Bitwig…): una pista por canal sin eco, el eco aparte, la mezcla, MIDI, banco SoundFont y SFZ con las muestras originales, marcadores del bucle y una guía. Usa la frecuencia elegida.";
+            let tip = tr("Paquete para DAW (Reaper, FL Studio, Ableton, Cubase, Bitwig…): una pista por canal sin eco, el eco aparte, la mezcla, MIDI, banco SoundFont y SFZ con las muestras originales, marcadores del bucle y una guía. Usa la frecuencia elegida.");
             if chip_tip(ui, self.export.daw, "\u{f1de}  DAW", color, tip) {
                 self.export.daw = !self.export.daw;
             }
             if self.export.daw {
-                let bits = if self.export.daw_pcm24 { "24 bits" } else { "32 bits" };
+                let bits = if self.export.daw_pcm24 { tr("24 bits") } else { tr("32 bits") };
                 egui::ComboBox::from_id_salt("daw_bits").selected_text(bits).width(70.).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.export.daw_pcm24, false, "32 bits flotante")
-                        .on_hover_text("Recomendado: nunca recorta y lo abre cualquier DAW actual.");
-                    ui.selectable_value(&mut self.export.daw_pcm24, true, "24 bits").on_hover_text("Para programas o flujos que pidan PCM entero.");
+                    ui.selectable_value(&mut self.export.daw_pcm24, false, tr("32 bits flotante"))
+                        .on_hover_text(tr("Recomendado: nunca recorta y lo abre cualquier DAW actual."));
+                    ui.selectable_value(&mut self.export.daw_pcm24, true, tr("24 bits")).on_hover_text(tr("Para programas o flujos que pidan PCM entero."));
                 });
             }
-            ui.menu_button("\u{f518}  Partitura", |ui| {
-                ui.checkbox(&mut self.export.xml, "\u{f1c9}  MusicXML");
-                ui.checkbox(&mut self.export.pdf, "\u{f1c1}  PDF de estudio");
+            ui.menu_button(tr("\u{f518}  Partitura"), |ui| {
+                ui.checkbox(&mut self.export.xml, tr("\u{f1c9}  MusicXML"));
+                ui.checkbox(&mut self.export.pdf, tr("\u{f1c1}  PDF de estudio"));
             });
-            ui.menu_button("\u{f5fd}  Pistas", |ui| {
-                ui.checkbox(&mut self.export.it, "\u{f550}  Tracker (.it)");
-                ui.checkbox(&mut self.export.stems, "\u{f1de}  WAV por canal");
-                ui.checkbox(&mut self.export.samples, "\u{f1c7}  Muestras BRR a WAV");
+            ui.menu_button(tr("\u{f5fd}  Pistas"), |ui| {
+                ui.checkbox(&mut self.export.it, tr("\u{f550}  Tracker (.it)"));
+                ui.checkbox(&mut self.export.stems, tr("\u{f1de}  WAV por canal"));
+                ui.checkbox(&mut self.export.samples, tr("\u{f1c7}  Muestras BRR a WAV"));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let text = if self.export_rx.is_some() { "Exportando…".into() } else { format!("\u{f019}  Exportar ({n})") };
+                let text = if self.export_rx.is_some() { tr("Exportando…").into() } else { trf!("\u{f019}  Exportar ({n})", n) };
                 let btn = egui::Button::new(RichText::new(text).strong().color(BG)).fill(color).min_size(vec2(124., 32.));
                 if ui.add_enabled(self.export_rx.is_none() && n > 0, btn).clicked() {
                     self.start_export();
@@ -1199,19 +1203,19 @@ impl DeckApp {
         if self.editor.is_none() || editing_other {
             ui.add_space(20.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Editor de notas").size(20.0).strong());
-                ui.label(RichText::new("Las notas de la canción en un rollo de piano que puedes cambiar: mover, alargar, borrar, añadir, transponer.\nSe guarda como un .spc nuevo que suena con los instrumentos del propio juego.").color(MUTED));
+                ui.label(RichText::new(tr("Editor de notas")).size(20.0).strong());
+                ui.label(RichText::new(tr("Las notas de la canción en un rollo de piano que puedes cambiar: mover, alargar, borrar, añadir, transponer.\nSe guarda como un .spc nuevo que suena con los instrumentos del propio juego.")).color(MUTED));
                 ui.add_space(10.0);
                 let ready = self.engine.analysis.as_ref().map(|a| a.complete).unwrap_or(false);
                 if let Some(e) = &self.editor {
-                    if ui.button(format!("Seguir editando «{}»", e.base.title())).clicked() {
+                    if ui.button(trf!("Seguir editando «{}»", e.base.title())).clicked() {
                         let base = e.original.clone();
                         let mix=e.mix;
                         self.engine.update_settings(|s|mix.apply(s));
                         self.engine.load_unlisted(base, 0,true);
                     }
                 }
-                let label = if ready { "Editar la canción actual" } else { "Analizando la canción…" };
+                let label = if ready { tr("Editar la canción actual") } else { tr("Analizando la canción…") };
                 if ui.add_enabled(ready, egui::Button::new(RichText::new(label).strong().color(BG)).fill(ACCENT).min_size(vec2(220.0, 36.0))).clicked() {
                     self.intent(crate::project::Intent::Current);
                 }
@@ -1239,7 +1243,7 @@ impl DeckApp {
                 let original = self.editor.as_ref().unwrap().original.clone();
                 self.engine.play_unlisted(original, 0);
             }
-            EditorAction::SaveSpc(spc) => self.save_spc_dialog(spc, "editada"),
+            EditorAction::SaveSpc(spc) => self.save_spc_dialog(spc, tr("editada")),
             EditorAction::ExportMidi => self.export_editor_midi(),
             EditorAction::ReplaceSample(srcn) => {
                 let ed = self.editor.as_ref().unwrap();
@@ -1250,7 +1254,7 @@ impl DeckApp {
                     ed.checkpoint();
                     ed.base = song;
                     crate::inspector::Inspector::refresh(ed, srcn);
-                    ed.status = "Instrumento actualizado · Escuchar edición para probarlo".into();
+                    ed.status = tr("Instrumento actualizado · Escuchar edición para probarlo").into();
                 }
             }
         }
@@ -1264,7 +1268,7 @@ impl DeckApp {
         srcn: u8,
     ) -> Option<spcdeck_engine::spc_core::SpcFile> {
         let path =
-            rfd::FileDialog::new().set_title(format!("WAV para el instrumento SRC {srcn:02X}")).add_filter("Audio WAV", &["wav"]).pick_file()?;
+            rfd::FileDialog::new().set_title(trf!("WAV para el instrumento SRC {srcn}", srcn = format!("{:02X}", srcn))).add_filter(tr("Audio WAV"), &["wav"]).pick_file()?;
         let data = match std::fs::read(&path) {
             Ok(d) => d,
             Err(e) => {
@@ -1285,17 +1289,14 @@ impl DeckApp {
                 let note = r
                     .wav_hz
                     .map(|h| {
-                        format!(
-                            " (nota del WAV: {})",
-                            spcdeck_engine::spc_tools::notes::note_name_ascii(
+                        trf!(" (nota del WAV: {})", spcdeck_engine::spc_tools::notes::note_name_ascii(
                                 spcdeck_engine::spc_tools::notes::hz_to_midi(h).round() as i32,
                                 self.notation
-                            )
-                        )
+                            ))
                     })
                     .unwrap_or_default();
-                let cut = if r.trimmed { " · recortado para que quepa" } else { "" };
-                self.flash(format!("Instrumento SRC {srcn:02X} reemplazado{note}{cut}"));
+                let cut = if r.trimmed { tr(" · recortado para que quepa") } else { "" };
+                self.flash(trf!("Instrumento SRC {srcn} reemplazado{note}{cut}", srcn = format!("{:02X}", srcn), note, cut));
                 Some(r.spc)
             }
             Err(e) => {
@@ -1307,7 +1308,7 @@ impl DeckApp {
 
     fn save_spc_dialog(&mut self, spc: spcdeck_engine::spc_core::SpcFile, suffix: &str) {
         let base = self.engine.song.as_ref().map(|s| s.display_name.clone()).unwrap_or_else(|| "cancion".into());
-        let name = format!("{}_{suffix}.spc", sanitize(base.trim_end_matches(" (editada)")));
+        let name = format!("{}_{suffix}.spc", sanitize(base.trim_end_matches(&trf!("{} (editada)", "")[..])));
         let mut dlg = rfd::FileDialog::new().add_filter("SPC", &["spc"]).set_file_name(name);
         if let Some(d) = self.cfg.last_dir.as_deref() {
             dlg = dlg.set_directory(d);
@@ -1317,16 +1318,16 @@ impl DeckApp {
             Ok(_) => {
                 self.engine.add_export(&path);
                 // SPC export is lossy. Only saving the project clears the dirty flag.
-                self.flash(format!("Guardado en {} y añadido a la lista", path.display()));
+                self.flash(trf!("Guardado en {} y añadido a la lista", path.display()));
             }
-            Err(e) => self.flash(format!("No se pudo guardar: {e}")),
+            Err(e) => self.flash(trf!("No se pudo guardar: {e}", e)),
         }
     }
 
     fn audition(&mut self, pcm: Vec<i16>) {
         if !self.engine.audition(pcm) {
             if let Some(ed) = self.editor.as_mut() {
-                ed.status = "Pulsa Escuchar edición u Original una vez para activar el sonido".into();
+                ed.status = tr("Pulsa Escuchar edición u Original una vez para activar el sonido").into();
             }
         }
     }
@@ -1343,8 +1344,8 @@ impl DeckApp {
         };
         let data = spcdeck_engine::spc_tools::midi::export_midi(&a, &tags, &Default::default());
         match std::fs::write(&path, data) {
-            Ok(_) => self.flash(format!("MIDI guardado en {}", path.display())),
-            Err(e) => self.flash(format!("No se pudo guardar: {e}")),
+            Ok(_) => self.flash(trf!("MIDI guardado en {}", path.display())),
+            Err(e) => self.flash(trf!("No se pudo guardar: {e}", e)),
         }
     }
 
@@ -1356,16 +1357,16 @@ impl DeckApp {
         let mut choice = None;
         let resp = egui::Modal::new(egui::Id::unique("confirm_clear")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.label(RichText::new("¿Vaciar la lista?").size(18.0).strong());
+            ui.label(RichText::new(tr("¿Vaciar la lista?")).size(18.0).strong());
             ui.add_space(6.0);
-            ui.label(format!("Se quitarán las {n} canciones de la lista. Los archivos no se borran del disco."));
+            ui.label(trf!("Se quitarán las {n} canciones de la lista. Los archivos no se borran del disco.", n));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                let yes = egui::Button::new(RichText::new("\u{f2ed}  Vaciar").strong().color(BG)).fill(RED);
+                let yes = egui::Button::new(RichText::new(tr("\u{f2ed}  Vaciar")).strong().color(BG)).fill(RED);
                 if ui.add(yes).clicked() {
                     choice = Some(true);
                 }
-                if ui.button("Cancelar").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr("Cancelar")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     choice = Some(false);
                 }
             });
@@ -1377,7 +1378,7 @@ impl DeckApp {
             Some(true) => {
                 self.engine.clear_playlist();
                 self.confirm_clear = false;
-                self.flash(format!("Lista vaciada ({n} canciones)"));
+                self.flash(trf!("Lista vaciada ({n} canciones)", n));
             }
             Some(false) => self.confirm_clear = false,
             None => {}
@@ -1418,7 +1419,7 @@ impl DeckApp {
         let file = self.engine.current_file();
         let label = match &file {
             Some(p) => p.display().to_string(),
-            None => "Canción dentro de un .zip o en memoria".into(),
+            None => tr("Canción dentro de un .zip o en memoria").into(),
         };
         let analysis = self.engine.analysis.clone().filter(|a| a.complete);
         match form.show(ctx, analysis.as_deref(), file.is_some(), &label) {
@@ -1450,7 +1451,7 @@ impl DeckApp {
                     None
                 };
                 match self.engine.save_tags(&tags, dest.as_deref()) {
-                    Ok(p) => self.flash(format!("Etiquetas guardadas en {}", p.display())),
+                    Ok(p) => self.flash(trf!("Etiquetas guardadas en {}", p.display())),
                     Err(e) => {
                         form.error = Some(e);
                         self.tag_form = Some(form);

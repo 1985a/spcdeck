@@ -1,3 +1,4 @@
+use spcdeck_i18n::{tr, trf};
 use crate::{
     editor::{Editor, EditorAction},
     theme::*,
@@ -84,7 +85,7 @@ impl Inspector {
         }
         let (bytes, lp) = brr::encode(&pcm, self.looped.then_some(self.lp * 16));
         if bytes.len() > self.sample.pcm.len() / 16 * 9 {
-            return Err("La muestra no cabe en el espacio original".into());
+            return Err(tr("La muestra no cabe en el espacio original").into());
         }
         let dir = ed.arr.globals.dir as usize * 256;
         let entry = (dir + self.src as usize * 4) & 65535;
@@ -101,7 +102,7 @@ impl Inspector {
             map.reserve_nonzero(ram);
             let (free, size) = map.largest_free();
             if size < bytes.len() {
-                return Err("No hay espacio para separar esta muestra sin alterar el banco".into());
+                return Err(tr("No hay espacio para separar esta muestra sin alterar el banco").into());
             }
             at = free;
         }
@@ -207,7 +208,7 @@ impl Inspector {
     pub fn ui(&mut self, ctx: &egui::Context, ed: &mut Editor, action: &mut EditorAction, notation: Notation) -> bool {
         let mut open = true;
         let mut done = false;
-        egui::Window::new(format!("\u{f1de}  Instrumento · SRC {:02X}", self.src))
+        egui::Window::new(trf!("\u{f1de}  Instrumento · SRC {}", format!("{:02X}", self.src)))
             .default_pos(ctx.content_rect().center() - vec2(282., (ctx.content_rect().height() / 2. - 20.).min(365.)))
             .default_size(vec2(550., 736.))
             .fade_in(false)
@@ -215,9 +216,9 @@ impl Inspector {
             .vscroll(true)
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label("Instrumento MIDI");
+                    ui.label(tr("Instrumento MIDI"));
                     let kind = ed.analysis.instrument_of(self.src).map(|g| g.kind);
-                    egui::ComboBox::from_id_salt("kind").selected_text(kind.map(|k| k.name()).unwrap_or("Automático")).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("kind").selected_text(kind.map(|k| k.name()).unwrap_or(tr("Automático"))).show_ui(ui, |ui| {
                         for k in [
                             Piano, Plucked, Harp, Bells, Organ, Strings, Choir, Brass, Flute, Clarinet, Reed, SynthLead, Bass, Kick, Snare, Tom,
                             HiHat, Cymbal, Percussion,
@@ -231,41 +232,41 @@ impl Inspector {
                             }
                         }
                     });
-                    if ui.button("\u{f56f}  Reemplazar WAV").clicked() {
+                    if ui.button(tr("\u{f56f}  Reemplazar WAV")).clicked() {
                         *action = EditorAction::ReplaceSample(self.src);
                         done = true;
                     }
                 });
                 ui.separator();
-                ui.heading("\u{f11c}  Tocar");
+                ui.heading(tr("\u{f11c}  Tocar"));
                 ui.horizontal_wrapped(|ui| {
                     let has_part = ed.part_start(self.src, 0).is_some();
                     let tip = if has_part {
-                        "Suena solo lo que toca este instrumento, desde su primera nota a partir de la vista del editor"
+                        tr("Suena solo lo que toca este instrumento, desde su primera nota a partir de la vista del editor")
                     } else {
-                        "En la canción este instrumento no llega a oírse: el juego lo enciende y lo corta al instante"
+                        tr("En la canción este instrumento no llega a oírse: el juego lo enciende y lo corta al instante")
                     };
                     if ui
-                        .add_enabled(has_part, egui::Button::new(egui::RichText::new("\u{f04b}  Escuchar su parte").strong().color(BG)).fill(GREEN))
+                        .add_enabled(has_part, egui::Button::new(egui::RichText::new(tr("\u{f04b}  Escuchar su parte")).strong().color(BG)).fill(GREEN))
                         .on_hover_text(tip)
                         .on_disabled_hover_text(tip)
                         .clicked()
                     {
                         if let Some((song, start)) = ed.listen_only(self.src) {
-                            ed.status = format!("Parte de SRC {:02X} desde {}", self.src, spcdeck_engine::format_time(start));
+                            ed.status = trf!("Parte de SRC {} desde {}", format!("{:02X}", self.src), spcdeck_engine::format_time(start));
                             *action = EditorAction::Play(song, start);
                         }
                     }
-                    if ui.button("\u{f1da}  Toda la edición").on_hover_text("Vuelve a escuchar todos los instrumentos").clicked() {
+                    if ui.button(tr("\u{f1da}  Toda la edición")).on_hover_text(tr("Vuelve a escuchar todos los instrumentos")).clicked() {
                         let song = ed.listen();
                         *action = EditorAction::Play(song, ed.view_start());
                     }
                     ui.separator();
-                    if ui.small_button("\u{f060}").on_hover_text("Una octava más grave").clicked() {
+                    if ui.small_button("\u{f060}").on_hover_text(tr("Una octava más grave")).clicked() {
                         self.low_key = (self.low_key - 12).max(12);
                     }
                     ui.label(egui::RichText::new(format!("{} – {}", note_name_ascii(self.low_key, notation), note_name_ascii(self.low_key + 24, notation))).monospace());
-                    if ui.small_button("\u{f061}").on_hover_text("Una octava más aguda").clicked() {
+                    if ui.small_button("\u{f061}").on_hover_text(tr("Una octava más aguda")).clicked() {
                         self.low_key = (self.low_key + 12).min(96);
                     }
                 });
@@ -287,10 +288,10 @@ impl Inspector {
                 let color = crate::theme::CHANNELS[voice % 8];
                 if let (Some(lo), Some(hi)) = (used.first(), used.last()) {
                     let outside = used.iter().filter(|k| **k < self.low_key || **k > self.low_key + 24).count();
-                    let mut text = format!("En la canción toca de {} a {}", note_name_ascii(*lo, notation), note_name_ascii(*hi, notation));
+                    let mut text = trf!("En la canción toca de {} a {}", note_name_ascii(*lo, notation), note_name_ascii(*hi, notation));
                     if outside > 0 {
-                        let what = if outside == 1 { "1 nota fuera".to_string() } else { format!("{outside} notas fuera") };
-                        text += &format!(" · {what} de estas dos octavas");
+                        let what = if outside == 1 { tr("1 nota fuera").to_string() } else { trf!("{outside} notas fuera", outside) };
+                        text += &trf!(" · {what} de estas dos octavas", what);
                     }
                     ui.label(egui::RichText::new(text).size(11.5).color(color));
                 }
@@ -301,16 +302,16 @@ impl Inspector {
                             ed.play_note(&n);
                             ed.status = format!("SRC {:02X} · {}", self.src, note_name_ascii(key, notation));
                         }
-                        None => ed.status = "Esa altura no cabe en el registro de tono del chip con esta muestra".into(),
+                        None => ed.status = tr("Esa altura no cabe en el registro de tono del chip con esta muestra").into(),
                     }
                 }
                 ui.label(
-                    egui::RichText::new("Pulsa las teclas para tocar el instrumento con la envolvente y el volumen de abajo, antes de aplicarlos. Las barras de color marcan las notas que usa en la canción y las teclas se encienden cuando suenan.")
+                    egui::RichText::new(tr("Pulsa las teclas para tocar el instrumento con la envolvente y el volumen de abajo, antes de aplicarlos. Las barras de color marcan las notas que usa en la canción y las teclas se encienden cuando suenan."))
                         .size(11.5)
                         .color(MUTED),
                 );
                 ui.separator();
-                ui.label(format!("Forma de onda BRR   ·   {} muestras a 32 kHz", self.sample.pcm.len()));
+                ui.label(trf!("Forma de onda BRR   ·   {} muestras a 32 kHz", self.sample.pcm.len()));
                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.), egui::Sense::hover());
                 let p = ui.painter();
                 p.rect_filled(r, 6., BG);
@@ -337,26 +338,26 @@ impl Inspector {
                     p.vline(x, r.y_range(), Stroke::new(2., YELLOW));
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.add(egui::Slider::new(&mut self.gain, 0.0..=2.0).text("Ganancia"));
-                    ui.checkbox(&mut self.reverse, "Invertir onda");
-                    ui.checkbox(&mut self.looped, "Bucle");
+                    ui.add(egui::Slider::new(&mut self.gain, 0.0..=2.0).text(tr("Ganancia")));
+                    ui.checkbox(&mut self.reverse, tr("Invertir onda"));
+                    ui.checkbox(&mut self.looped, tr("Bucle"));
                 });
-                ui.add(egui::Slider::new(&mut self.end, 1..=self.sample.pcm.len() / 16).text("Fin en bloques"));
+                ui.add(egui::Slider::new(&mut self.end, 1..=self.sample.pcm.len() / 16).text(tr("Fin en bloques")));
                 self.lp = self.lp.min(self.end - 1);
                 if self.looped {
-                    ui.add(egui::Slider::new(&mut self.lp, 0..=self.end - 1).text("Inicio del bucle"));
+                    ui.add(egui::Slider::new(&mut self.lp, 0..=self.end - 1).text(tr("Inicio del bucle")));
                 }
-                if ui.button("\u{f0c7}  Recodificar BRR en el proyecto").clicked() {
+                if ui.button(tr("\u{f0c7}  Recodificar BRR en el proyecto")).clicked() {
                     match self.apply_pcm(ed) {
                         Ok(()) => {
-                            ed.status = "Muestra actualizada".into();
+                            ed.status = tr("Muestra actualizada").into();
                             done = true;
                         }
                         Err(s) => ed.status = s,
                     }
                 }
                 ui.separator();
-                ui.heading("\u{f201}  Envolvente ADSR");
+                ui.heading(tr("\u{f201}  Envolvente ADSR"));
                 let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.), egui::Sense::hover());
                 let p = ui.painter();
                 p.rect_filled(rect, 5., BG);
@@ -370,7 +371,7 @@ impl Inspector {
                     Stroke::new(2., ACCENT),
                 ));
                 egui::Grid::new("adsr grid").num_columns(2).show(ui, |ui| {
-                    for (i, (label, max)) in [("Ataque", 15), ("Decaimiento", 7), ("Sostenido", 7), ("Tasa de caída", 31)].into_iter().enumerate() {
+                    for (i, (label, max)) in [(tr("Ataque"), 15), (tr("Decaimiento"), 7), (tr("Sostenido"), 7), (tr("Tasa de caída"), 31)].into_iter().enumerate() {
                         ui.add(egui::Slider::new(&mut self.adsr[i], 0..=max).text(label));
                         if i % 2 == 1 {
                             ui.end_row();
@@ -378,15 +379,15 @@ impl Inspector {
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
-                    ui.add(egui::Slider::new(&mut self.volume, 0..=127).text("Volumen"));
-                    ui.checkbox(&mut self.echo, "Eco");
-                    ui.checkbox(&mut self.motion.fade, "Fundido");
-                    ui.checkbox(&mut self.motion.echo_toggle, "Alternar eco a mitad");
+                    ui.add(egui::Slider::new(&mut self.volume, 0..=127).text(tr("Volumen")));
+                    ui.checkbox(&mut self.echo, tr("Eco"));
+                    ui.checkbox(&mut self.motion.fade, tr("Fundido"));
+                    ui.checkbox(&mut self.motion.echo_toggle, tr("Alternar eco a mitad"));
                 });
-                ui.add(egui::Slider::new(&mut self.motion.glide, -12..=12).text("Deslizamiento (semitonos)"));
-                ui.add(egui::Slider::new(&mut self.motion.vibrato, 0..=100).text("Vibrato (centésimas, 5 Hz)"));
-                ui.checkbox(&mut self.only, "Solo notas seleccionadas de este instrumento");
-                if ui.button("\u{f00c}  Aplicar envolvente y efectos").clicked() {
+                ui.add(egui::Slider::new(&mut self.motion.glide, -12..=12).text(tr("Deslizamiento (semitonos)")));
+                ui.add(egui::Slider::new(&mut self.motion.vibrato, 0..=100).text(tr("Vibrato (centésimas, 5 Hz)")));
+                ui.checkbox(&mut self.only, tr("Solo notas seleccionadas de este instrumento"));
+                if ui.button(tr("\u{f00c}  Aplicar envolvente y efectos")).clicked() {
                     ed.checkpoint();
                     for (i, n) in ed.arr.notes.iter_mut().enumerate() {
                         if n.srcn != self.src || (self.only && !ed.selected.contains(&i)) {
@@ -402,7 +403,7 @@ impl Inspector {
                         n.vol_l = (n.vol_l as f32 * scale) as i8;
                         n.vol_r = (n.vol_r as f32 * scale) as i8;
                     }
-                    ed.status = "Envolvente y automatización actualizadas".into();
+                    ed.status = tr("Envolvente y automatización actualizadas").into();
                     done = true;
                 }
             });

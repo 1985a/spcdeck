@@ -7,6 +7,7 @@
 //! a small player program written here replaces the game's driver. It plays a
 //! stream of DSP register writes and waits, with a 4 ms time grid.
 
+use spcdeck_i18n::{tr, trf};
 use crate::analysis::{Analysis, NoteEvent};
 use spc_core::brr::decode_sample;
 use spc_core::{Apu, CpuRegs, SpcFile, Tags, SAMPLE_RATE};
@@ -232,11 +233,11 @@ impl Asm {
     }
     fn finish(mut self) -> Result<Vec<u8>, String> {
         for (at, name) in &self.fixups {
-            let target = *self.labels.get(name).ok_or("etiqueta desconocida")? as i32;
+            let target = *self.labels.get(name).ok_or(tr("etiqueta desconocida"))? as i32;
             let next = self.org as i32 + *at as i32 + 1;
             let rel = target - next;
             if !(-128..=127).contains(&rel) {
-                return Err(format!("salto fuera de rango a {name}"));
+                return Err(trf!("salto fuera de rango a {name}", name));
             }
             self.code[*at] = rel as i8 as u8;
         }
@@ -597,10 +598,7 @@ pub fn build_spc(original: &SpcFile, arr: &Arrangement) -> Result<SpcFile, Strin
     let Layout { mut ram, stream, loop_off, free_at, budget } = layout(original, arr);
     let (need, free_len) = (budget.needed, budget.available);
     if need > free_len {
-        return Err(format!(
-            "La canción editada no cabe en la memoria del SPC: necesita {} bytes y el mayor espacio libre tiene {}. Prueba con menos notas o un bucle más corto.",
-            need, free_len
-        ));
+        return Err(trf!("La canción editada no cabe en la memoria del SPC: necesita {need} bytes y el mayor espacio libre tiene {free_len}. Prueba con menos notas o un bucle más corto.", need, free_len));
     }
     let code_at = free_at as u16;
     let stream_at = code_at + DRIVER_SIZE as u16;
@@ -657,7 +655,7 @@ pub fn project_preview(original: &SpcFile, arr: &Arrangement) -> SpcFile {
         out.dsp[r as usize] = v;
     }
     out.tags = arrangement_tags(original, arr);
-    out.tags.title = format!("{} · Estudio", original.tags.title);
+    out.tags.title = trf!("{} · Estudio", original.tags.title);
     out.sequence = Some(std::sync::Arc::new(spc_core::spc_file::DspSequence {
         writes,
         loop_start: arr.loop_start.map(|s| (tick_of(s) * TICK).min(t - TICK)),
@@ -688,7 +686,7 @@ fn arrangement_tags(original: &SpcFile, arr: &Arrangement) -> Tags {
     tags.end_ticks = None;
     tags.fade_ticks = None;
     if !tags.comments.contains("SPC Deck") {
-        let c = if tags.comments.is_empty() { "Editado con SPC Deck".to_string() } else { format!("{} (editado con SPC Deck)", tags.comments) };
+        let c = if tags.comments.is_empty() { tr("Editado con SPC Deck").to_string() } else { trf!("{} (editado con SPC Deck)", tags.comments) };
         tags.comments = c;
     }
     tags.emulator = 0;

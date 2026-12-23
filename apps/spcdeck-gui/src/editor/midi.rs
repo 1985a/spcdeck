@@ -1,4 +1,5 @@
 //! Preview assignments without changing the document or its undo stack.
+use spcdeck_i18n::{tr, trf};
 use super::*;
 use import::{Import, Plan, Reason, Route};
 use std::path::Path;
@@ -13,7 +14,7 @@ pub(crate) struct Preview {
 impl Editor {
     pub(crate) fn open_midi(&mut self, path: &Path) -> Result<(), String> {
         if path.metadata().map_err(|e| e.to_string())?.len() > 32 * 1024 * 1024 {
-            return Err("El archivo MIDI supera 32 MiB".into());
+            return Err(tr("El archivo MIDI supera 32 MiB").into());
         }
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         self.prepare_midi(&bytes, path.file_name().unwrap_or_default().to_string_lossy().into_owned())
@@ -40,7 +41,7 @@ impl Editor {
         self.view_start = 0.;
         self.filter = None;
         self.selected.clear();
-        self.status = format!("{} notas importadas · {} omitidas · Ctrl+Z para deshacer", self.arr.notes.len(), x.skipped);
+        self.status = trf!("{} notas importadas · {} omitidas · Ctrl+Z para deshacer", self.arr.notes.len(), x.skipped);
     }
 
     pub(crate) fn midi_dialog(&mut self, ctx: &egui::Context) {
@@ -51,37 +52,37 @@ impl Editor {
             let size = ctx.content_rect().size();
             ui.set_width((size.x - 56.).clamp(300., 710.));
             ui.horizontal_wrapped(|ui| {
-                ui.heading("\u{f56f}  Importar MIDI");
+                ui.heading(tr("\u{f56f}  Importar MIDI"));
                 ui.separator();
-                ui.colored_label(ACCENT, format!("{:.1} BPM iniciales", preview.plan.bpm));
+                ui.colored_label(ACCENT, trf!("{} BPM iniciales", format!("{:.1}", preview.plan.bpm)));
             });
-            ui.add(egui::Label::new(format!("{}   ·   Banco de {}", preview.file, self.base.title())).truncate());
+            ui.add(egui::Label::new(trf!("{}   ·   Banco de {}", preview.file, self.base.title())).truncate());
             ui.separator();
             let h = (size.y - 225.).clamp(140., 465.);
             egui::ScrollArea::vertical().id_salt("midi-body").max_height(h).show(ui, |ui| {
-                ui.label("Elige una muestra y la primera voz que se intentará usar. Con Fija solo se usa esa voz.");
-                ui.weak("Prioridad da preferencia al empezar varias notas a la vez. El canal 10 se reparte por tecla.");
+                ui.label(tr("Elige una muestra y la primera voz que se intentará usar. Con Fija solo se usa esa voz."));
+                ui.weak(tr("Prioridad da preferencia al empezar varias notas a la vez. El canal 10 se reparte por tecla."));
                 let mut changed = false;
                 egui::ScrollArea::both().id_salt("midi-rows").max_height((h * 0.54).max(125.)).show(ui, |ui| {
                     egui::Grid::new("midi-inputs").striped(true).min_col_width(22.).spacing(vec2(13., 5.)).show(ui, |ui| {
-                        for label in ["Usar", "Canal MIDI", "Notas", "Muestra SPC", "Voz", "Fija", "Prioridad", "Octava"] {
+                        for label in [tr("Usar"), tr("Canal MIDI"), tr("Notas"), tr("Muestra SPC"), tr("Voz"), tr("Fija"), tr("Prioridad"), tr("Octava")] {
                             ui.strong(label);
                         }
                         ui.end_row();
                         for (i, r) in preview.plan.routes.iter_mut().enumerate() {
                             let before = *r;
-                            ui.checkbox(&mut r.enabled, "").on_hover_text("Incluir esta parte");
+                            ui.checkbox(&mut r.enabled, "").on_hover_text(tr("Incluir esta parte"));
                             let ch = r.drum.map_or_else(|| format!("{}", r.channel + 1), |key| format!("10 · {key}"));
                             ui.colored_label(if r.enabled { CHANNELS[r.first_voice as usize] } else { MUTED }, ch);
                             let n = preview.result.accepted[i];
                             ui.colored_label(if n == r.count { GREEN } else { YELLOW }, format!("{n}/{}", r.count));
                             let instruments = &preview.plan.instruments;
-                            let label = r.instrument.map_or("Sin asignar", |idx| instruments[idx].label.as_str());
+                            let label = r.instrument.map_or(tr("Sin asignar"), |idx| instruments[idx].label.as_str());
                             egui::ComboBox::from_id_salt(("patch", i))
                                 .selected_text(label)
                                 .width(166.)
                                 .show_ui(ui, |ui| {
-                                    ui.selectable_value(&mut r.instrument, None, "Sin asignar");
+                                    ui.selectable_value(&mut r.instrument, None, tr("Sin asignar"));
                                     for (idx, inst) in instruments.iter().enumerate() {
                                         if r.drum.is_some() || !inst.percussion {
                                             ui.selectable_value(&mut r.instrument, Some(idx), &inst.label);
@@ -90,29 +91,29 @@ impl Editor {
                                 })
                                 .response
                                 .on_hover_text(if r.drum.is_some() {
-                                    "Cada golpe usa la altura original de la muestra."
+                                    tr("Cada golpe usa la altura original de la muestra.")
                                 } else {
-                                    "Número de muestra en hexadecimal e instrumento estimado."
+                                    tr("Número de muestra en hexadecimal e instrumento estimado.")
                                 });
                             egui::ComboBox::from_id_salt(("voice", i)).selected_text(format!("{}", r.first_voice + 1)).width(54.).show_ui(ui, |ui| {
                                 for v in 0..8 {
                                     ui.selectable_value(&mut r.first_voice, v, RichText::new((v + 1).to_string()).color(CHANNELS[v as usize]));
                                 }
                             });
-                            ui.checkbox(&mut r.fixed, "").on_hover_text("Omitir la nota si esta voz ya está ocupada");
-                            ui.checkbox(&mut r.priority, "").on_hover_text("Preferir esta parte en ataques simultáneos");
+                            ui.checkbox(&mut r.fixed, "").on_hover_text(tr("Omitir la nota si esta voz ya está ocupada"));
+                            ui.checkbox(&mut r.priority, "").on_hover_text(tr("Preferir esta parte en ataques simultáneos"));
                             if r.drum.is_some() {
                                 ui.weak("—");
                             } else {
                                 ui.add(egui::DragValue::new(&mut r.octave).range(-4..=4).speed(0.1))
-                                    .on_hover_text("Subir o bajar octavas para ajustar la altura al rango del SPC");
+                                    .on_hover_text(tr("Subir o bajar octavas para ajustar la altura al rango del SPC"));
                             }
                             changed |= before != *r;
                             ui.end_row();
                         }
                     });
                 });
-                if ui.small_button("\u{f2ea}  Reparto automático").clicked() {
+                if ui.small_button(tr("\u{f2ea}  Reparto automático")).clicked() {
                     preview.plan.routes.clone_from(&preview.defaults);
                     changed = true;
                 }
@@ -121,29 +122,24 @@ impl Editor {
                     ui.ctx().request_repaint();
                 }
                 if preview.plan.closed > 0 {
-                    ui.colored_label(YELLOW, format!("Se cerraron {} notas sin final explícito.", preview.plan.closed));
+                    ui.colored_label(YELLOW, trf!("Se cerraron {} notas sin final explícito.", preview.plan.closed));
                 }
                 let omissions = &preview.result.omissions;
                 if !omissions.is_empty() {
                     ui.separator();
-                    ui.strong("Notas que quedarán fuera");
+                    ui.strong(tr("Notas que quedarán fuera"));
                     egui::ScrollArea::vertical().id_salt("omissions").max_height(90.).show_rows(ui, 18., omissions.len(), |ui, rows| {
                         for j in rows {
                             let n = &omissions[j];
                             let reason = match n.reason {
-                                Reason::Disabled => "Parte desactivada",
-                                Reason::Missing => "Elige una muestra del banco",
-                                Reason::Pitch => "Altura fuera de rango · cambia la octava o la muestra",
-                                Reason::Busy => "Voz fija ocupada",
-                                Reason::Full => "Ocho voces ocupadas",
+                                Reason::Disabled => tr("Parte desactivada"),
+                                Reason::Missing => tr("Elige una muestra del banco"),
+                                Reason::Pitch => tr("Altura fuera de rango · cambia la octava o la muestra"),
+                                Reason::Busy => tr("Voz fija ocupada"),
+                                Reason::Full => tr("Ocho voces ocupadas"),
                             };
                             ui.add(
-                                egui::Label::new(format!(
-                                    "{:07.3} s   ·   Canal {}   ·   Tecla {}   ·   {reason}",
-                                    n.start as f64 / SR,
-                                    n.channel + 1,
-                                    n.key
-                                ))
+                                egui::Label::new(trf!("{} s   ·   Canal {}   ·   Tecla {}   ·   {reason}", format!("{:07.3}", n.start as f64 / SR), n.channel + 1, n.key, reason))
                                 .truncate(),
                             );
                         }
@@ -152,18 +148,18 @@ impl Editor {
             });
             ui.separator();
             ui.horizontal_wrapped(|ui| {
-                ui.colored_label(GREEN, format!("{} notas listas", preview.result.notes.len()));
-                ui.colored_label(if preview.result.skipped > 0 { YELLOW } else { MUTED }, format!("{} omitidas", preview.result.skipped));
-                ui.weak(format!("Se sustituirán {} notas del arreglo. Puedes deshacer.", self.arr.notes.len()));
+                ui.colored_label(GREEN, trf!("{} notas listas", preview.result.notes.len()));
+                ui.colored_label(if preview.result.skipped > 0 { YELLOW } else { MUTED }, trf!("{} omitidas", preview.result.skipped));
+                ui.weak(trf!("Se sustituirán {} notas del arreglo. Puedes deshacer.", self.arr.notes.len()));
             });
             ui.horizontal(|ui| {
                 apply = ui
                     .add_enabled(
                         !preview.result.notes.is_empty(),
-                        egui::Button::new(RichText::new("\u{f00c}  Importar al proyecto").color(BG).strong()).fill(GREEN),
+                        egui::Button::new(RichText::new(tr("\u{f00c}  Importar al proyecto")).color(BG).strong()).fill(GREEN),
                     )
                     .clicked();
-                cancel = ui.button("Cancelar").clicked();
+                cancel = ui.button(tr("Cancelar")).clicked();
             });
         });
         if apply {

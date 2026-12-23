@@ -16,6 +16,7 @@ mpris = ["spcdeck-engine/mpris"]
 midi = ["spcdeck-engine/midi"]
 
 [dependencies]
+spcdeck-i18n.workspace = true
 spcdeck-engine = { workspace = true, default-features = false }
 clap = { version = "4", features = ["derive"] }
 ratatui = "0.30"

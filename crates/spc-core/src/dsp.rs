@@ -15,6 +15,7 @@
 //! "force disable" switches, user pitch shift, note events and the fast analysis
 //! mode) sit on top. With their default values the output is that of the chip.
 
+use spcdeck_i18n::tr;
 use crate::tables::{COUNTER_OFFSETS, COUNTER_RANGE, COUNTER_RATES, GAUSS};
 use std::sync::OnceLock;
 
@@ -68,10 +69,10 @@ impl Interpolation {
     pub const ALL: [Interpolation; 4] = [Interpolation::Linear, Interpolation::Cubic, Interpolation::Gaussian, Interpolation::Sinc];
     pub fn name(self) -> &'static str {
         match self {
-            Interpolation::Linear => "Lineal",
-            Interpolation::Cubic => "Cúbica",
-            Interpolation::Gaussian => "Gaussiana",
-            Interpolation::Sinc => "Sinc",
+            Interpolation::Linear => tr("Lineal"),
+            Interpolation::Cubic => tr("Cúbica"),
+            Interpolation::Gaussian => tr("Gaussiana"),
+            Interpolation::Sinc => tr("Sinc"),
         }
     }
     pub fn next(self) -> Self {
