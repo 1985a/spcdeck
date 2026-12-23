@@ -102,6 +102,8 @@ pub struct Editor {
     manual_until: f64,
     /// Sound for the player to play over the music (32 kHz stereo).
     pending_audition: Option<Vec<i16>>,
+    /// Position playing in the editor's time, as last drawn (for the instrument window).
+    pub(crate) play_pos: Option<u64>,
 }
 
 pub enum EditorAction {
@@ -152,7 +154,27 @@ impl Editor {
             hear_notes: true,
             manual_until: 0.0,
             pending_audition: None,
+            play_pos: None,
         }
+    }
+
+    /// Notes shorter than this are key-ons the game cuts at once: nothing is heard.
+    pub(crate) fn audible(n: &NoteEvent) -> bool {
+        n.end >= n.start + SR as u64 / 100
+    }
+
+    /// Where the part of sample `srcn` is first heard at or after `from`,
+    /// or its first audible note if there is none after it.
+    pub(crate) fn part_start(&self, srcn: u8, from: u64) -> Option<u64> {
+        let starts = self.arr.notes.iter().filter(|n| n.srcn == srcn && Self::audible(n)).map(|n| n.start);
+        let (mut after, mut first) = (None::<u64>, None::<u64>);
+        for t in starts {
+            first = Some(first.map_or(t, |f| f.min(t)));
+            if t >= from {
+                after = Some(after.map_or(t, |a| a.min(t)));
+            }
+        }
+        after.or(first)
     }
 
     /// Queue the sound of `n` as it is now (with the instruments of `base`).
@@ -167,10 +189,13 @@ impl Editor {
         self.pending_audition = Some(spcdeck_engine::audition::render_note(&self.base.spc, n, n.pitch));
     }
 
-    /// The arrangement with only the notes of sample `srcn`, to hear that part alone.
-    pub(crate) fn listen_only(&mut self, srcn: u8) -> Option<Arc<Song>> {
-        if !self.arr.notes.iter().any(|n| n.srcn == srcn) {
-            return None;
+    /// The arrangement with only the notes of sample `srcn`, to hear that part
+    /// alone, and where to start: just before its first note from the view on.
+    /// The view moves there so the roll shows what plays.
+    pub(crate) fn listen_only(&mut self, srcn: u8) -> Option<(Arc<Song>, u64)> {
+        let start = self.part_start(srcn, self.view_start as u64)?.saturating_sub(SR as u64 / 4);
+        if start < self.view_start as u64 || start > (self.view_start + self.view_secs as f64 * SR * 0.9) as u64 {
+            self.view_start = start as f64;
         }
         let all = self.arr.notes.clone();
         self.arr.notes.retain(|n| n.srcn == srcn);
@@ -180,7 +205,7 @@ impl Editor {
         self.last_analysis = Some(analysis);
         // What was heard is not the whole project: exports rebuild it.
         self.stale = true;
-        Some(song)
+        Some((song, start))
     }
 
     pub(crate) fn view_start(&self) -> u64 {
@@ -543,6 +568,7 @@ impl Editor {
     /// `running`: whether it is moving (not paused).
     pub fn ui(&mut self, ui: &mut egui::Ui, notation: Notation, play_pos: Option<u64>, running: bool, clipboard: &mut Vec<CopiedNote>) -> EditorAction {
         self.studio_tools(ui, clipboard);
+        self.play_pos = play_pos;
         let mut action = EditorAction::None;
         // ---- toolbar
         ui.horizontal_wrapped(|ui| {
@@ -1032,11 +1058,24 @@ impl Editor {
                     _ if !kind.is_empty() => format!("{kind}SRC {s:02X}"),
                     _ => format!("SRC {s:02X} · perc."),
                 };
+                let heard = self.part_start(s, 0);
+                let label = match heard {
+                    Some(t) => format!("{label} · {}", format_time(t)),
+                    None => label,
+                };
                 if ui.small_button("\u{f04b}").on_hover_text(format!("Escuchar el instrumento SRC {s:02X}")).clicked() {
                     let noise = self.arr.notes.iter().find(|n| n.srcn == s).map(|n| n.noise).unwrap_or(false);
                     self.hear_instrument(s, noise);
                 }
-                if ui.button(format!("\u{f1de}  {label}")).on_hover_text("Forma de onda, BRR, envolvente y automatización").clicked() {
+                let text = RichText::new(format!("\u{f1de}  {label}"));
+                let (text, tip) = match heard {
+                    Some(_) => (text, "Forma de onda, BRR, envolvente y automatización. La hora es donde empieza a sonar"),
+                    None => (
+                        text.color(MUTED),
+                        "El juego enciende este instrumento pero lo corta al instante: en la canción no se oye. Puedes abrirlo y tocarlo igualmente",
+                    ),
+                };
+                if ui.button(text).on_hover_text(tip).clicked() {
                     self.inspector = Some(crate::inspector::Inspector::new(self, s));
                 }
             }

@@ -1,4 +1,4 @@
-# SPC Deck 0.9.2
+# SPC Deck 0.9.3
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,13 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.3 · Partes de instrumento que sí suenan y teclado iluminado
+
+- **Escuchar su parte** empieza justo antes de la primera nota del instrumento a partir de la vista, y lleva la vista allí. Antes empezaba en la vista y, si el instrumento entraba más tarde (a veces al minuto), parecía que no sonaba.
+- Las notas que el juego enciende y corta al instante (duración cero) ya no cuentan como parte. Los instrumentos que solo tienen notas así aparecen atenuados en la lista y explican por qué no se oyen. Se pueden seguir abriendo y tocando.
+- La lista de instrumentos indica en qué momento empieza a sonar cada uno.
+- En el teclado del instrumento, una barra de color marca cada nota que usa en la canción. Las teclas se encienden con el color del canal mientras suenan y al pulsarlas. Se indica el registro de la parte y cuántas notas quedan fuera de las dos octavas visibles.
 
 ### 0.9.2 · Tocar el instrumento desde su ventana
 

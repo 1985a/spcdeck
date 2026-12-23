@@ -32,6 +32,8 @@ pub struct Inspector {
     template: NoteEvent,
     /// Lowest key shown on the keyboard.
     low_key: i32,
+    /// Key clicked last and when (egui seconds), to light it while it sounds.
+    pressed: Option<(i32, f64)>,
 }
 impl Inspector {
     pub fn new(ed: &Editor, src: u8) -> Self {
@@ -48,7 +50,14 @@ impl Inspector {
         });
         let adsr = [n.adsr1 & 15, (n.adsr1 >> 4) & 7, n.adsr2 >> 5, n.adsr2 & 31];
         // Start the keyboard on the C at or below the instrument's usual notes.
-        let usual = ed.arr.notes.iter().filter(|m| m.srcn == src).map(|m| ed.analysis.note_number(m)).min().unwrap_or(60);
+        let usual = ed
+            .arr
+            .notes
+            .iter()
+            .filter(|m| m.srcn == src && Editor::audible(m) && !ed.analysis.is_percussive(m))
+            .map(|m| ed.analysis.note_number(m))
+            .min()
+            .unwrap_or(60);
         let low_key = (usual.div_euclid(12) * 12).clamp(12, 96);
         Self {
             src,
@@ -65,6 +74,7 @@ impl Inspector {
             echo: n.echo,
             template: NoteEvent { srcn: src, keyed: true, ..n },
             low_key,
+            pressed: None,
         }
     }
     fn apply_pcm(&self, ed: &mut Editor) -> Result<(), String> {
@@ -140,8 +150,9 @@ impl Inspector {
         Some(n)
     }
 
-    /// Two octaves of piano keys; returns the key clicked.
-    fn keyboard(&self, ui: &mut egui::Ui, notation: Notation) -> Option<i32> {
+    /// Two octaves of piano keys; returns the key clicked. `used`: keys the part
+    /// plays somewhere in the song; `lit`: keys sounding now.
+    fn keyboard(&self, ui: &mut egui::Ui, notation: Notation, used: &std::collections::BTreeSet<i32>, lit: &std::collections::BTreeSet<i32>, color: egui::Color32) -> Option<i32> {
         let keys = 24;
         let whites: Vec<i32> = (self.low_key..self.low_key + keys + 1).filter(|k| !is_black_key(*k)).collect();
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 86.), egui::Sense::click());
@@ -162,14 +173,21 @@ impl Inspector {
         let hit = |pos: egui::Pos2| rects.iter().rev().find(|(_, kr, _)| kr.contains(pos)).map(|x| x.0);
         let under = hover.and_then(hit);
         for (k, kr, black) in &rects {
-            let lit = under == Some(*k);
-            let fill = match (black, lit) {
-                (false, false) => egui::Color32::from_rgb(222, 224, 230),
-                (false, true) => ACCENT,
-                (true, false) => egui::Color32::from_rgb(28, 30, 38),
-                (true, true) => ACCENT,
+            let fill = if lit.contains(k) {
+                color
+            } else if under == Some(*k) {
+                ACCENT
+            } else if *black {
+                egui::Color32::from_rgb(28, 30, 38)
+            } else {
+                egui::Color32::from_rgb(222, 224, 230)
             };
             p.rect_filled(*kr, 3., fill);
+            // A bar at the bottom of every key the part uses in the song.
+            if used.contains(k) && !lit.contains(k) {
+                let bar = egui::Rect::from_min_max(pos2(kr.left() + 2., kr.bottom() - 7.), pos2(kr.right() - 2., kr.bottom() - 2.));
+                p.rect_filled(bar, 2., color);
+            }
             if !black && k % 12 == 0 {
                 p.text(
                     pos2(kr.center().x, kr.bottom() - 4.),
@@ -221,14 +239,21 @@ impl Inspector {
                 ui.separator();
                 ui.heading("\u{f11c}  Tocar");
                 ui.horizontal_wrapped(|ui| {
-                    let has_part = ed.arr.notes.iter().any(|n| n.srcn == self.src);
+                    let has_part = ed.part_start(self.src, 0).is_some();
+                    let tip = if has_part {
+                        "Suena solo lo que toca este instrumento, desde su primera nota a partir de la vista del editor"
+                    } else {
+                        "En la canción este instrumento no llega a oírse: el juego lo enciende y lo corta al instante"
+                    };
                     if ui
                         .add_enabled(has_part, egui::Button::new(egui::RichText::new("\u{f04b}  Escuchar su parte").strong().color(BG)).fill(GREEN))
-                        .on_hover_text("Suena solo lo que toca este instrumento en la canción, desde el inicio de la vista del editor")
+                        .on_hover_text(tip)
+                        .on_disabled_hover_text(tip)
                         .clicked()
                     {
-                        if let Some(song) = ed.listen_only(self.src) {
-                            *action = EditorAction::Play(song, ed.view_start());
+                        if let Some((song, start)) = ed.listen_only(self.src) {
+                            ed.status = format!("Parte de SRC {:02X} desde {}", self.src, spcdeck_engine::format_time(start));
+                            *action = EditorAction::Play(song, start);
                         }
                     }
                     if ui.button("\u{f1da}  Toda la edición").on_hover_text("Vuelve a escuchar todos los instrumentos").clicked() {
@@ -244,7 +269,33 @@ impl Inspector {
                         self.low_key = (self.low_key + 12).min(96);
                     }
                 });
-                if let Some(key) = self.keyboard(ui, notation) {
+                let pitched: Vec<&NoteEvent> =
+                    ed.arr.notes.iter().filter(|n| n.srcn == self.src && Editor::audible(n) && !ed.analysis.is_percussive(n)).collect();
+                let used: std::collections::BTreeSet<i32> = pitched.iter().map(|n| ed.analysis.note_number(n)).collect();
+                let mut lit: std::collections::BTreeSet<i32> = match ed.play_pos {
+                    Some(pos) => pitched.iter().filter(|n| n.start <= pos && pos < n.end).map(|n| ed.analysis.note_number(n)).collect(),
+                    None => Default::default(),
+                };
+                let now = ui.input(|i| i.time);
+                if let Some((k, t)) = self.pressed {
+                    if now - t < 0.5 {
+                        lit.insert(k);
+                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+                    }
+                }
+                let voice = pitched.first().map(|n| n.voice).unwrap_or(self.template.voice) as usize;
+                let color = crate::theme::CHANNELS[voice % 8];
+                if let (Some(lo), Some(hi)) = (used.first(), used.last()) {
+                    let outside = used.iter().filter(|k| **k < self.low_key || **k > self.low_key + 24).count();
+                    let mut text = format!("En la canción toca de {} a {}", note_name_ascii(*lo, notation), note_name_ascii(*hi, notation));
+                    if outside > 0 {
+                        let what = if outside == 1 { "1 nota fuera".to_string() } else { format!("{outside} notas fuera") };
+                        text += &format!(" · {what} de estas dos octavas");
+                    }
+                    ui.label(egui::RichText::new(text).size(11.5).color(color));
+                }
+                if let Some(key) = self.keyboard(ui, notation, &used, &lit, color) {
+                    self.pressed = Some((key, now));
                     match self.key_note(ed, key) {
                         Some(n) => {
                             ed.play_note(&n);
@@ -254,7 +305,7 @@ impl Inspector {
                     }
                 }
                 ui.label(
-                    egui::RichText::new("Pulsa las teclas para tocar el instrumento con la envolvente y el volumen de abajo, antes de aplicarlos.")
+                    egui::RichText::new("Pulsa las teclas para tocar el instrumento con la envolvente y el volumen de abajo, antes de aplicarlos. Las barras de color marcan las notas que usa en la canción y las teclas se encienden cuando suenan.")
                         .size(11.5)
                         .color(MUTED),
                 );
@@ -377,7 +428,8 @@ mod tests {
         let mut ed = editor();
         let src = ed.arr.notes.iter().find(|n| !ed.analysis.is_percussive(n)).unwrap().srcn;
         let before = ed.arr.notes.clone();
-        let song = ed.listen_only(src).expect("the part has notes");
+        let (song, start) = ed.listen_only(src).expect("the part has notes");
+        assert!(ed.arr.notes.iter().any(|n| n.srcn == src && n.start >= start && Editor::audible(n)));
         assert_eq!(ed.arr.notes, before);
         assert!(ed.stale, "exports must rebuild the whole project");
         assert!(ed.preview.as_ref().is_some_and(|p| Arc::ptr_eq(p, &song)));
@@ -396,5 +448,52 @@ mod tests {
         assert!((b.pitch as f64 / a.pitch as f64 - 2.0).abs() < 0.01, "{} {}", a.pitch, b.pitch);
         assert_eq!(a.adsr1 & 0x80, 0x80, "the envelope being edited is used");
         assert!(!spcdeck_engine::audition::render_note(&ed.base.spc, &a, a.pitch).iter().all(|s| *s == 0));
+    }
+
+    #[test]
+    fn cut_key_ons_do_not_count_as_a_part() {
+        let mut ed = editor();
+        let template = ed.arr.notes.iter().find(|n| !ed.analysis.is_percussive(n)).unwrap().clone();
+        // An instrument the game only keys on and cuts at once.
+        ed.arr.notes.push(NoteEvent { srcn: 0x7E, start: 0, end: 0, ..template.clone() });
+        assert_eq!(ed.part_start(0x7E, 0), None);
+        assert!(ed.listen_only(0x7E).is_none());
+        // A cut key-on at the start and the real part later: start at the later one.
+        ed.arr.notes.push(NoteEvent { srcn: 0x7D, start: 0, end: 0, ..template.clone() });
+        ed.arr.notes.push(NoteEvent { srcn: 0x7D, start: 320_000, end: 330_000, ..template.clone() });
+        assert_eq!(ed.part_start(0x7D, 0), Some(320_000));
+        assert_eq!(ed.part_start(0x7D, 400_000), Some(320_000), "nothing after the view: its first note");
+        let (_, start) = ed.listen_only(0x7D).unwrap();
+        assert_eq!(start, 320_000 - 8_000);
+        assert!(ed.play_pos.is_none());
+    }
+
+    /// SPCDECK_PROBE="a.spc;b.spc": every part that has audible notes is heard
+    /// when "Escuchar su parte" starts it.
+    #[test]
+    #[ignore]
+    fn every_audible_part_sounds() {
+        let Ok(list) = std::env::var("SPCDECK_PROBE") else { return };
+        for path in list.split(';') {
+            let spc = spcdeck_engine::spc_core::SpcFile::parse(&std::fs::read(path).unwrap()).unwrap();
+            let song = Arc::new(Song { path: None, display_name: "x".into(), spc });
+            let a = Arc::new(analyze(&song.spc, &AnalysisOptions::default()));
+            let mut ed = Editor::new(song, a);
+            let mut srcns: Vec<u8> = ed.arr.notes.iter().map(|n| n.srcn).collect();
+            srcns.sort_unstable();
+            srcns.dedup();
+            for s in srcns {
+                let Some((part, start)) = ed.listen_only(s) else {
+                    println!("{path} SRC {s:02X}: no se oye en la canción");
+                    continue;
+                };
+                let mut p = spcdeck_engine::Player::new(part, Default::default());
+                p.seek(start);
+                let pcm = p.render_native_i16(32000 * 3);
+                let peak = pcm.iter().map(|x| x.unsigned_abs()).max().unwrap_or(0);
+                println!("{path} SRC {s:02X}: desde {:.1} s pico {peak}", start as f64 / 32000.);
+                assert!(peak > 50, "{path} SRC {s:02X} is silent from {start}");
+            }
+        }
     }
 }
