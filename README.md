@@ -1,4 +1,4 @@
-# SPC Deck 0.9.4
+# SPC Deck 0.9.5
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -14,6 +14,10 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Interfaz gráfica](docs/capturas/gui-teclados.png)
 
 ## Historial de versiones
+
+### 0.9.5 · Icono nuevo
+
+- Icono nuevo con el emblema de cuatro colores de la Super Nintendo y unas corcheas que indican que es un programa de música. Aparece en el menú de aplicaciones, en la ventana y en la barra superior del programa.
 
 ### 0.9.4 · Notas iluminadas en el editor
 

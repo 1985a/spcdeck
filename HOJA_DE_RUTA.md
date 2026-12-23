@@ -2,9 +2,9 @@
 
 **Última revisión** · 22 de diciembre de 2026
 
-**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.9.0-1`. Ambos ejecutables del sistema indican `0.9.0` y `pacman -Qk spcdeck` encontró los 36 archivos.
+**Versión instalada y verificada** · Arch Linux x86-64, paquete `spcdeck 0.9.4-1`. El 23 de diciembre el usuario confirmó que funciona lo último añadido: partes de instrumento, teclado iluminado y notas iluminadas en el editor.
 
-**Código y paquete** · **0.9.4-1**: lo de la 0.9.1 a la 0.9.3, más notas iluminadas en el rollo del editor mientras suenan. Paquete `dist/spcdeck-0.9.4-1-x86_64.pkg.tar.zst` pendiente de instalar con `sudo pacman -U`; la instalada es la 0.9.2-1.
+**Código y paquete** · **0.9.5-1**: lo de la 0.9.1 a la 0.9.4 y un icono nuevo (emblema de Super Nintendo con corcheas). Paquete `dist/spcdeck-0.9.5-1-x86_64.pkg.tar.zst` pendiente de instalar con `sudo pacman -U`; la instalada es la 0.9.4-1.
 
 **Siguiente versión de desarrollo** · **1.0.0**, estabilidad y compatibilidad. La aceleración de *Schala’s Theme* quedó descartada en la salida física con la 0.8.0 instalada. El código fuente ya incluye temporizadores en el ciclo exacto de cada acceso y el DSP preciso a nivel de reloj. Su salida coincide muestra a muestra con el `SPC_DSP` de bsnes en las 271 pistas del corpus. Quedan Script700, rendimiento, migración, pruebas de actualización y pruebas presenciales de Academia.
 
@@ -21,6 +21,7 @@
 
 - **Linux**. Actualizar el paquete nativo `spcdeck` con `pacman` en la misma instalación. Mantener `/usr/bin/spcdeck`, `/usr/bin/spcdeck-gui` y `/usr/share/applications/spcdeck.desktop`. Evitar una segunda instalación, accesos duplicados y entregas AppImage.
 - **Windows**. En espera hasta que el usuario lo solicite. Existen un guion y un flujo manual sin validar. La publicación para Linux puede avanzar de forma independiente.
+- **Icono**. El usuario pidió el emblema de cuatro colores de la Super Nintendo con algo que indique música. Se usa el emblema, dibujado en vectores, con corcheas blancas. Es una marca registrada de Nintendo: vale para uso personal, pero hay que sustituirlo antes de publicar el proyecto (GitHub, AUR u otro repositorio público).
 - **Interfaz**. Mantener los nombres en español, los iconos representativos y los colores de los ocho canales. Acompañar las acciones nuevas con texto o ayuda al pasar el puntero.
 
 ## Qué llegó en la 0.5.0
@@ -238,3 +239,4 @@ Al cerrar una sesión, marcar solo lo comprobado, actualizar la cabecera y dejar
 | 2026-12-22 | 0.9.2-1 | Ventana del instrumento: **Escuchar su parte**, **Toda la edición** y teclado de dos octavas con la envolvente en edición. Se mantiene lo añadido en la 0.9.1 a petición del usuario. 100 pruebas y capturas. Paquete generado. | Instalar y probar en la interfaz el teclado y la escucha de una parte. |
 | 2026-12-22 | 0.9.3-1 | El usuario vio instrumentos sin sonido en **Escuchar su parte**. La causa: empezaba en la vista, y había instrumentos que entraban más tarde o que solo tenían notas cortadas al instante (duración cero). Corregido, con el teclado iluminado. Prueba opcional `every_audible_part_sounds` (variable `SPCDECK_PROBE`): todas las partes audibles de seis canciones reales suenan. 102 pruebas. Paquete generado. | Instalar y probar con la canción en la que falló. |
 | 2026-12-22 | 0.9.4-1 | A petición del usuario, las notas que suenan se iluminan también en el rollo del editor, con su fila en la columna de nombres. 102 pruebas y capturas. Paquete generado. | Instalar y probar las 0.9.3 y 0.9.4 con la canción en la que fallaba **Escuchar su parte**. |
+| 2026-12-23 | 0.9.5-1 | Icono nuevo con el emblema de Super Nintendo y corcheas, a petición del usuario (marca de Nintendo: solo para uso personal). La prueba `leaving_or_pausing_releases_piano_events` fallaba con el volumen guardado del usuario (0,07); ahora fija su propio volumen. 102 pruebas. Paquete generado. | Instalar. Después se pueden borrar `~/.local/share/applications/spcdeck.desktop` y `~/.local/share/icons/spcdeck-emblema.png`, que hacían de icono provisional. |

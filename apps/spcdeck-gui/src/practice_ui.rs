@@ -669,6 +669,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = DeckApp::create(&ctx, vec![], false, Some("learn:0:test".into()));
         app.engine.acquire();
+        // Independent of the user's saved volume, which may be very low.
+        app.engine.update_settings(|s| s.volume = 1.0);
         app.practice.pc_keys = true;
         app.practice_frame(&ctx);
         let press = egui::Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers: Default::default() };
