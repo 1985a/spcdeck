@@ -772,7 +772,8 @@ mod tests {
                     assert_eq!(content.matches("<measure number=").count(), bars as usize);
                     assert!(content.contains(&format!("tempo=\"{}\"", 120. * tempo)));
                 } else {
-                    assert_eq!(content.matches(" 5 4 re f").count(), bars as usize);
+                    let heads = [" /Hb Do", " /Hh Do", " /Hw Do"].iter().map(|h| content.matches(h).count()).sum::<usize>();
+                    assert_eq!(heads, bars as usize);
                 }
                 if let Ok(export) = std::env::var("DECK_SHOTS") {
                     fs::copy(&file, std::path::Path::new(&export).join(file.file_name().unwrap())).unwrap();

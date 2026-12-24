@@ -6,6 +6,7 @@ pub mod edit;
 pub mod instrument;
 pub mod it;
 pub mod midi;
+mod music_glyphs;
 pub mod notes;
 pub mod soundfont;
 pub mod wav;

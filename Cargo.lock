@@ -3755,14 +3755,14 @@ dependencies = [
 
 [[package]]
 name = "spc-core"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "spcdeck-i18n",
 ]
 
 [[package]]
 name = "spc-tools"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "serde",
  "spc-core",
@@ -3771,7 +3771,7 @@ dependencies = [
 
 [[package]]
 name = "spcdeck"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "clap",
  "crossterm",
@@ -3782,7 +3782,7 @@ dependencies = [
 
 [[package]]
 name = "spcdeck-engine"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cpal",
  "dirs",
@@ -3800,7 +3800,7 @@ dependencies = [
 
 [[package]]
 name = "spcdeck-gui"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "dirs",
  "eframe",
@@ -3816,7 +3816,7 @@ dependencies = [
 
 [[package]]
 name = "spcdeck-i18n"
-version = "0.11.0"
+version = "0.11.1"
 
 [[package]]
 name = "stacker"

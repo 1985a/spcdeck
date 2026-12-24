@@ -1,4 +1,4 @@
-# SPC Deck 0.11.0
+# SPC Deck 0.11.1
 
 [Historial de versiones](#historial-de-versiones) · [Funciones](#qué-incluye) · [Uso](#uso) · [Hoja de ruta hasta la 1.0](HOJA_DE_RUTA.md)
 
@@ -17,6 +17,15 @@ que suena y lo que viene, y deja bajar el tempo sin cambiar el tono.
 ![Reproductor: los ocho canales de Schala's Theme (Chrono Trigger) en sus teclados](docs/capturas/0.10/teclados.png)
 
 ## Historial de versiones
+
+### 0.11.1 · Partitura PDF grabada
+
+- La partitura **PDF** es ahora una partitura para piano de verdad, en lugar del gráfico de barras con nombres de notas, que en los pasajes rápidos se amontonaban hasta no leerse. Trae un sistema de dos pentagramas (clave de sol desde el Do central y de fa por debajo), cabezas de nota, plicas, barras de corchea y semicorchea con inclinación, puntillos, ligaduras de prolongación (también entre sistemas y páginas), sostenidos y becuadros que duran hasta la barra de compás, silencios, indicación de tempo y números de compás.
+- Cada sistema reparte el espacio según lo que contiene: las alteraciones, los puntillos y las notas largas tienen sitio, y nada se pisa.
+- Los pasajes muy agudos o muy graves se escriben una octava más cerca del pentagrama, con su marca **8va**, 15ma, 8vb o 15mb, para no llenarlos de líneas adicionales.
+- Los símbolos musicales salen de la fuente libre Noto Music (licencia SIL OFL 1.1, en `crates/spc-tools/NOTO-MUSIC-LICENSE.txt`) y van dentro del PDF, que se ve igual en cualquier visor.
+
+![Partitura PDF de Kakariko Village](docs/capturas/0.10/partitura-pdf.png)
 
 ### 0.11.0 · Interfaz en inglés
 
@@ -482,7 +491,7 @@ for scripts.
 * **Academy**: learn to play the songs on the piano, with falling notes, a staff,
   suggested fingering, a metronome and practice with a MIDI keyboard.
 * **Export**: WAV, FLAC, OGG, one WAV per channel, MIDI, Impulse Tracker, BRR
-  samples, MusicXML, a study PDF and a **DAW package** (dry stems, the echo apart,
+  samples, MusicXML, an engraved piano score in PDF and a **DAW package** (dry stems, the echo apart,
   MIDI, SoundFont and SFZ banks, loop markers and a guide).
 * **Lab**: the SPC700's RAM and the DSP registers, live.
 

@@ -1,7 +1,7 @@
 //! Quantised study scores, one part per non-percussive SNES voice.
 use spcdeck_i18n::{tk, tr, trf};
 use crate::{
-    notes::{is_black_key, note_name_ascii, pitch_class_name},
+    notes::{is_black_key, pitch_class_name},
     Analysis, Notation,
 };
 use std::{fmt::Write, io, path::Path};
@@ -284,93 +284,10 @@ fn xml(title: &str, bpm: u32, notes: &[Note], duration: u64) -> String {
     s
 }
 
-// Printable piano study chart. Each row spans two bars, durations are horizontal bars.
+mod engrave;
+/// Printable piano score: an engraved grand staff, see `engrave`.
 fn pdf(title: &str, bpm: u32, notes: &[Note], duration: u64) -> Vec<u8> {
-    let pages = duration.div_ceil(32 * 5);
-    let ids = (0..pages).map(|i| format!("{} 0 R", 4 + i * 2)).collect::<Vec<_>>().join(" ");
-    let mut objects = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
-        format!("<< /Type /Pages /Count {pages} /Kids [{ids}] >>"),
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
-    ];
-    let heading = pdf_text(&title.chars().take(43).collect::<String>());
-    for p in 0..pages {
-        let mut stream=format!("0.06 0.17 0.32 rg BT /F 17 Tf 30 800 Td ({heading}) Tj ET\nBT /F 10 Tf 30 780 Td (SPC Deck    /    Piano    /    4/4    /    {bpm} BPM) Tj ET\nBT /F 10 Tf 498 780 Td ({sheet}) Tj ET\n0.14 0.39 0.67 rg 30 767 534 2 re f\n", sheet = pdf_text(&trf!("Hoja {} de {pages}", p + 1, pages)));
-        let legend = pdf_text(tr("El cuadrado indica el ataque. La barra indica la duración. Una flecha prolonga la nota del renglón anterior."));
-        let _ = writeln!(stream, "0.24 g BT /F 9 Tf 30 26 Td ({legend}) Tj ET");
-        for row in 0..5 {
-            let start = (p * 5 + row) * 32;
-            if start >= duration {
-                break;
-            }
-            let y = 697 - row as i32 * 145;
-            let bar = if start + 16 < duration {
-                pdf_text(&trf!("Compases {} y {}", start / 16 + 1, start / 16 + 2))
-            } else {
-                pdf_text(&trf!("Compás {}", start / 16 + 1))
-            };
-            let _ = writeln!(stream, "0.35 w 0.76 G 0.2 g BT /F 9 Tf 28 {} Td ({bar}) Tj ET", y + 47);
-            for (label, b) in [(pdf_text(tr("Sol")), y), (pdf_text(tr("Fa")), y - 53)] {
-                let _ = writeln!(stream, "BT /F 9 Tf 25 {} Td ({label}) Tj ET", b + 10);
-                for l in 0..5 {
-                    let yy = b + l * 6;
-                    let _ = writeln!(stream, "52 {yy} m 564 {yy} l S");
-                }
-            }
-            for j in 0..=8 {
-                let x = 52 + j * 64;
-                let _ = writeln!(stream, "{} G {x} {} m {x} {} l S", if j % 4 == 0 { "0.3" } else { "0.89" }, y - 53, y + 24);
-            }
-            for half in 0..2 {
-                let begin = start + 16 * half;
-                if begin < duration && !notes.iter().any(|n| n.on < begin + 16 && n.off > begin) {
-                    let _ = writeln!(stream, "0.4 g BT /F 9 Tf {} {} Td ({}) Tj ET", 165 + half * 256, y - 16, pdf_text(tr("Silencio")));
-                }
-            }
-            for n in notes.iter().filter(|n| n.on < start + 32 && n.off > start) {
-                let x = 52 + 16 * n.on.saturating_sub(start);
-                let step = n.key / 12 * 7 + [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6][(n.key % 12) as usize];
-                let yy = if n.key >= 60 { y + (step - 37) * 3 } else { y - 53 + (step - 25) * 3 };
-                let width = (52 + 16 * (n.off.min(start + 32) - start) - x).saturating_sub(3);
-                let rgb = if n.key >= 60 { "0.06 0.26 0.56" } else { "0.54 0.16 0.12" };
-                let _ = writeln!(stream, "{rgb} rg {x} {yy} {width} 1.5 re f");
-                if n.on < start {
-                    let _ = writeln!(
-                        stream,
-                        "{x} {} m {} {yy} l {x} {} l h f BT /F 8 Tf {} {} Td ({}) Tj ET",
-                        yy - 3,
-                        x + 6,
-                        yy + 3,
-                        x + 1,
-                        yy + 4,
-                        note_name_ascii(n.key, Notation::English)
-                    );
-                } else {
-                    let _ = writeln!(
-                        stream,
-                        "{x} {} 5 4 re f BT /F 8 Tf {x} {} Td ({}) Tj ET",
-                        yy - 2,
-                        yy + 3,
-                        note_name_ascii(n.key, Notation::English)
-                    );
-                }
-            }
-        }
-        objects.push(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F 3 0 R >> >> /Contents {} 0 R >>",
-            5 + p * 2
-        ));
-        objects.push(format!("<< /Length {} >>\nstream\n{}endstream", stream.len(), stream));
-    }
-    let mut out = "%PDF-1.4\n".to_string();
-    let mut xref = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-    for (i, obj) in objects.iter().enumerate() {
-        let _ = writeln!(xref, "{:010} 00000 n ", out.len());
-        let _ = writeln!(out, "{} 0 obj\n{obj}\nendobj", i + 1);
-    }
-    let start = out.len();
-    let _ = write!(out, "{xref}trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n", objects.len() + 1);
-    out.into_bytes()
+    engrave::pdf(title, bpm, notes, duration)
 }
 pub fn save(path: &Path, title: &str, a: &Analysis, transpose: i32) -> io::Result<()> {
     save_at_tempo(path, title, a, transpose, 1.)
@@ -476,7 +393,7 @@ mod tests {
         assert_eq!(duration, 16);
         assert_eq!(notes.len(), keys.len());
         assert_eq!(xml("Ejercicio", bpm, &notes, duration).matches("<pitch>").count(), keys.len());
-        assert_eq!(String::from_utf8(pdf("Ejercicio", bpm, &notes, duration)).unwrap().matches(" 5 4 re f").count(), keys.len());
+        assert_eq!(String::from_utf8(pdf("Ejercicio", bpm, &notes, duration)).unwrap().matches(" /Hb Do").count(), keys.len());
     }
 
     #[test]
@@ -494,7 +411,8 @@ mod tests {
         let score = pdf("Prueba", bpm, &n, duration);
         let text = std::str::from_utf8(&score).unwrap();
         assert_eq!(text.matches("/Type /Page ").count(), 2);
-        assert_eq!(text.matches(" 5 4 re f").count(), 4);
+        // Two of the notes cross a bar line (one of them also a page) and are tied.
+        assert_eq!(text.matches(" /Hb Do").count() + text.matches(" /Hh Do").count() + text.matches(" /Hw Do").count(), 6);
         if let Ok(dir) = std::env::var("DECK_SHOTS") {
             std::fs::write(Path::new(&dir).join("pagina.pdf"), score).unwrap();
             std::fs::write(Path::new(&dir).join("pagina.musicxml"), xml).unwrap();
